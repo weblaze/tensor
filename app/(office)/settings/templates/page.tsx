@@ -5,6 +5,7 @@ import { plural } from "@/lib/dates";
 import type { Project, Template } from "@/lib/types";
 import { Flash } from "@/components/ui";
 import { Icon } from "@/components/Icon";
+import { menu } from "@/lib/commands";
 import { createTemplateAction } from "./actions";
 
 export const metadata = { title: "Templates" };
@@ -45,7 +46,14 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
       <div className="split">
         <div className="rows">
           {templates.length === 0 ? <div className="empty">No templates yet. Create one to start planning projects.</div> : templates.map((t) => (
-            <Link key={t.id} href={`/settings/templates/${t.id}`} className="healthy">
+            <Link key={t.id} href={`/settings/templates/${t.id}`} className="healthy" data-menu={menu(t.name, [
+              { label: "Open", href: `/settings/templates/${t.id}` },
+              { label: "Plan a project from it", icon: "plus", href: `/projects/new?template=${t.id}` },
+              { label: "Edit setup step by step", icon: "settings", href: `/settings/templates/new?edit=${t.id}` },
+              { label: "Duplicate", icon: "copy", command: { type: "template.duplicate", id: t.id } },
+              { sep: true },
+              { label: "Delete template", icon: "x", danger: true, confirm: true, command: { type: "template.delete", id: t.id } },
+            ])}>
               <Icon name="file" />
               <span style={{ flex: 1 }}>
                 <span className="tn-body-strong">{t.name}</span>

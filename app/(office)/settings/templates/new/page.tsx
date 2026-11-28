@@ -1,24 +1,18 @@
 import Link from "next/link";
 import { MANAGERS, requirePage } from "@/lib/auth";
-import { db } from "@/lib/db";
 import { configOf } from "@/lib/templateConfig";
-import type { Template, TemplateMaterial, TemplateTask } from "@/lib/types";
+import { loadTemplatePlan } from "@/lib/templatePlan";
 import { Icon } from "@/components/Icon";
 import type { WizardTemplate } from "../actions";
 import { Wizard } from "./Wizard";
 
 export const metadata = { title: "Set up a template" };
 
-/** The wizard's answers for an existing template, so its setup can be edited step by step. Days count from 1. */
+/** The wizard's answers for an existing template, so its setup can be edited step by step. */
 async function loadForEdit(id: string): Promise<WizardTemplate | null> {
-  const sb = db();
-  const [t, tt, tm] = await Promise.all([
-    sb.from("templates").select("*").eq("id", id).maybeSingle(),
-    sb.from("template_tasks").select("*").eq("template_id", id).order("sort"),
-    sb.from("template_materials").select("*").eq("template_id", id).order("need_day"),
-  ]);
-  if (!t.data) return null;
-  const tpl = t.data as Template;
+  const plan = await loadTemplatePlan(id);
+  if (!plan) return null;
+  const tpl = plan.template;
   const cfg = configOf(tpl);
   return {
     name: tpl.name,
@@ -29,8 +23,8 @@ async function loadForEdit(id: string): Promise<WizardTemplate | null> {
     trades: cfg.trades,
     zones: cfg.zone_labels,
     fields: cfg.project_fields.map((f) => ({ label: f.label, kind: f.kind, required: f.required, help: f.help })),
-    tasks: ((tt.data ?? []) as TemplateTask[]).map((x) => ({ phase: x.phase, title: x.title, trade: x.trade, zone: x.zone, start_day: x.start_day + 1, duration_days: x.duration_days })),
-    materials: ((tm.data ?? []) as TemplateMaterial[]).map((m) => ({ item: m.item, trade: m.trade, qty: m.qty, unit: m.unit ?? "", lead_time_days: m.lead_time_days, need_day: m.need_day + 1 })),
+    tasks: plan.tasks,
+    materials: plan.materials,
   };
 }
 

@@ -162,6 +162,8 @@ export async function geminiSuggestPlan(input: {
   plannedDays: number;
   existingTasks: string[];
   existingMaterials: string[];
+  phases?: string[];
+  trades?: string[];
 }): Promise<PlanSuggestion> {
   const out = await generate<Omit<PlanSuggestion, "engine">>(
     [{
@@ -181,9 +183,9 @@ export async function geminiSuggestPlan(input: {
           items: {
             type: "OBJECT",
             properties: {
-              phase: { type: "STRING", enum: ["Site setup", "Services", "Build", "Finishes", "HVAC", "Handover"] },
+              phase: { type: "STRING", enum: input.phases?.length ? input.phases : ["Site setup", "Services", "Build", "Finishes", "HVAC", "Handover"] },
               title: { type: "STRING" },
-              trade: { type: "STRING", enum: [...TRADES] },
+              trade: { type: "STRING", enum: input.trades?.length ? input.trades : [...TRADES] },
               zone: { type: "STRING", enum: ["critical", "general"] },
               start_day: { type: "INTEGER" },
               duration_days: { type: "INTEGER" },
@@ -198,7 +200,7 @@ export async function geminiSuggestPlan(input: {
             type: "OBJECT",
             properties: {
               item: { type: "STRING" },
-              trade: { type: "STRING", enum: [...TRADES] },
+              trade: { type: "STRING", enum: input.trades?.length ? input.trades : [...TRADES] },
               qty: { type: "NUMBER" },
               unit: { type: "STRING" },
               lead_time_days: { type: "INTEGER" },

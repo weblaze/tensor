@@ -4,8 +4,11 @@ import { createTemplateFromWizardAction, type WizardTemplate } from "../actions"
 import { FIELD_SUGGESTIONS, IVF_EXAMPLE, PHASE_SUGGESTIONS, TRADE_SUGGESTIONS } from "@/lib/examples";
 import { DEFAULT_CONFIG, KIND_HELP, type StatusKind } from "@/lib/templateConfig";
 import { Icon } from "@/components/Icon";
+import { PlanEditor } from "@/components/PlanEditor";
+import { settle, spanDays } from "@/lib/schedule";
 
-const DRAFT_KEY = "tensor.setupWizard.draft";
+// v2: tasks are linked ("after task 3") instead of typed day numbers.
+const DRAFT_KEY = "tensor.setupWizard.v2";
 
 type Data = WizardTemplate;
 
@@ -69,14 +72,14 @@ const STEPS: Step[] = [
   {
     title: "Tasks",
     question: "What work happens on a usual job, and when?",
-    why: "These are the tasks every new project starts with. Days count from the project start, so Tensor can turn them into real dates for any start date and show what is late.",
-    tips: ["Start from the example and delete what you don't do.", "Rough days are fine; each project can adjust them.", "Tasks you add by hand on two jobs are suggested for the next one."],
+    why: "These are the tasks every new project starts with. You say what each task waits for (“after the demolition”) and how long it takes; Tensor works out the days and turns them into real dates for any start date.",
+    tips: ["Start from the example and delete what you don't do.", "No counting from day 1: change how long a task takes and everything after it moves.", "Tasks you add by hand on two jobs are suggested for the next one."],
   },
   {
     title: "Materials",
     question: "What do you usually order, how long does it take to arrive, and when is it needed?",
     why: "Tensor works out the order-by date from the day a material is needed and how long the supplier takes, then alerts procurement two days before. Over time it learns real delivery times from your own orders.",
-    tips: ["Lead time = days from placing the order to the material reaching site.", "Only list items that are ordered for each job."],
+    tips: ["Pick the task a material is for; it moves when that task moves.", "Lead time = days from placing the order to the material reaching site.", "Only list items that are ordered for each job."],
   },
   {
     title: "Review",
@@ -155,24 +158,39 @@ export function Wizard({ tutorial: tutorialDefault, initialName, templateId, ini
   const [saving, start] = useTransition();
   const [restored, setRestored] = useState(false);
 
-  // Keep a draft in this browser so a closed tab doesn't lose the work.
+  // Keep a draft in this browser so a closed tab doesn't lose the work. A draft only counts for the
+  // version of the template it started from, and is only written once something has changed.
+  const base = initial ? JSON.stringify(initial) : "";
+  const [touched, setTouched] = useState(false);
   useEffect(() => {
     try {
       const raw = localStorage.getItem(draftKey);
       if (raw && !initialName) {
-        const saved = JSON.parse(raw) as { d: Data; step: number };
+        const saved = JSON.parse(raw) as { d: Data; step: number; base?: string };
+        if ((saved.base ?? "") !== base) { localStorage.removeItem(draftKey); return; }
         setD(saved.d);
         setStep(saved.step);
         setRestored(true);
+        setTouched(true);
       }
     } catch { /* storage blocked: start fresh */ }
-  }, [initialName, draftKey]);
+  }, [initialName, draftKey, base]);
   useEffect(() => {
-    try { localStorage.setItem(draftKey, JSON.stringify({ d, step })); } catch { /* ignore */ }
-  }, [d, step, draftKey]);
+    if (!touched) return;
+    try { localStorage.setItem(draftKey, JSON.stringify({ d, step, base })); } catch { /* ignore */ }
+  }, [d, step, draftKey, base, touched]);
 
   const s = STEPS[step];
-  const patch = (p: Partial<Data>) => setD((x) => ({ ...x, ...p }));
+  const patch = (p: Partial<Data>) => { setTouched(true); setD((x) => ({ ...x, ...p })); };
+  /** Renaming a phase or trade in the list renames it on the tasks (and materials) that use it. */
+  function renameList(list: "phases" | "trades", next: string[]) {
+    const old = d[list];
+    const map = new Map<string, string>();
+    if (next.length === old.length) old.forEach((o, i) => { if (o.trim() && next[i].trim() && o !== next[i]) map.set(o, next[i]); });
+    const to = (v: string) => map.get(v) ?? v;
+    if (list === "phases") patch({ phases: next, tasks: d.tasks.map((t) => ({ ...t, phase: to(t.phase) })) });
+    else patch({ trades: next, tasks: d.tasks.map((t) => ({ ...t, trade: to(t.trade) })), materials: d.materials.map((m) => ({ ...m, trade: to(m.trade) })) });
+  }
   const phases = d.phases.map((p) => p.trim()).filter(Boolean);
   const trades = d.trades.map((t) => t.trim()).filter(Boolean);
 
@@ -187,11 +205,17 @@ export function Wizard({ tutorial: tutorialDefault, initialName, templateId, ini
   function useExampleTasks() {
     const fit = (ph: string) => (phases.includes(ph) ? ph : phases[0]);
     const tr = (t: string) => (trades.includes(t) ? t : trades[0]);
-    patch({ tasks: IVF_EXAMPLE.tasks.map((t) => ({ ...t, phase: fit(t.phase), trade: tr(t.trade), start_day: Math.min(t.start_day, d.days), duration_days: t.duration_days })) });
+    const keep = new Set(IVF_EXAMPLE.tasks.map((t) => t.key));
+    patch({
+      tasks: IVF_EXAMPLE.tasks.map((t) => ({ ...t, phase: fit(t.phase), trade: tr(t.trade) })),
+      // Materials tied to tasks that are being replaced keep the day they had, without the link.
+      materials: settle(d.tasks, d.materials).materials.map((m) => (m.ref && !keep.has(m.ref) ? { ...m, ref: null, offset: 0 } : m)),
+    });
   }
   function useExampleMaterials() {
     const tr = (t: string) => (trades.includes(t) ? t : trades[0]);
-    patch({ materials: IVF_EXAMPLE.materials.map((m) => ({ ...m, trade: tr(m.trade), need_day: Math.min(m.need_day, d.days) })) });
+    const have = new Set(d.tasks.map((t) => t.key));
+    patch({ materials: IVF_EXAMPLE.materials.map((m) => ({ ...m, trade: tr(m.trade), ref: m.ref && have.has(m.ref) ? m.ref : null })) });
   }
   function useWholeExample() {
     setD({
@@ -248,7 +272,7 @@ export function Wizard({ tutorial: tutorialDefault, initialName, templateId, ini
             <ul style={{ margin: 0, paddingLeft: 20 }}>{s.tips.map((t) => <li key={t} className="tn-muted">{t}</li>)}</ul>
           </div>
         ) : null}
-        {restored && step > 0 ? <p className="tn-caption">Picked up where you left off. <button type="button" className="tn-btn tn-btn--quiet" onClick={() => { setD(initial ?? EMPTY); setStep(0); setRestored(false); }}>Start over</button></p> : null}
+        {restored ? <p className="tn-caption">Picked up where you left off. <button type="button" className="tn-btn tn-btn--quiet" onClick={() => { try { localStorage.removeItem(draftKey); } catch { /* ignore */ } setD(initial ?? { ...EMPTY, name: initialName }); setStep(0); setRestored(false); setTouched(false); }}>{initial ? "Discard the draft" : "Start over"}</button></p> : null}
       </div>
 
       <section className="card stack-4">
@@ -265,7 +289,7 @@ export function Wizard({ tutorial: tutorialDefault, initialName, templateId, ini
           </div>
         ) : null}
 
-        {step === 1 ? <ListEditor label="phases" values={d.phases} onChange={(phases) => patch({ phases })} suggestions={PHASE_SUGGESTIONS} placeholder="Phase name" /> : null}
+        {step === 1 ? <ListEditor label="phases" values={d.phases} onChange={(v) => renameList("phases", v)} suggestions={PHASE_SUGGESTIONS} placeholder="Phase name" /> : null}
 
         {step === 2 ? (
           <div className="stack-4">
@@ -292,7 +316,7 @@ export function Wizard({ tutorial: tutorialDefault, initialName, templateId, ini
           </div>
         ) : null}
 
-        {step === 3 ? <ListEditor label="trades" values={d.trades} onChange={(trades) => patch({ trades })} suggestions={TRADE_SUGGESTIONS} placeholder="Trade or team" /> : null}
+        {step === 3 ? <ListEditor label="trades" values={d.trades} onChange={(v) => renameList("trades", v)} suggestions={TRADE_SUGGESTIONS} placeholder="Trade or team" /> : null}
 
         {step === 4 ? (
           <div className="form-grid">
@@ -333,35 +357,12 @@ export function Wizard({ tutorial: tutorialDefault, initialName, templateId, ini
           <div className="stack-4">
             <div className="tn-row">
               <button type="button" className="tn-btn" onClick={useExampleTasks}><Icon name="bolt" />Fill with the IVF example</button>
-              <span className="tn-caption">{d.tasks.length} tasks · days count from 1 (the start)</span>
+              <span className="tn-caption">{d.tasks.length} tasks · {spanDays(d.tasks)} days end to end</span>
             </div>
-            <div className="rows">
-              {phases.map((ph) => {
-                const list = d.tasks.map((t, i) => ({ t, i })).filter((x) => x.t.phase === ph);
-                return (
-                  <div key={ph} style={{ display: "contents" }}>
-                    <div className="rows__group">
-                      <span className="tn-body-strong">{ph}</span>
-                      <button type="button" className="tn-btn tn-btn--quiet" onClick={() => patch({ tasks: [...d.tasks, { phase: ph, title: "", trade: trades[0], zone: "general", start_day: 1, duration_days: 1 }] })}><Icon name="plus" size="sm" />Task</button>
-                    </div>
-                    {list.map(({ t, i }) => {
-                      const up = (p: Partial<typeof t>) => patch({ tasks: d.tasks.map((x, j) => (j === i ? { ...x, ...p } : x)) });
-                      return (
-                        <div key={i} className="rowi wiz-row wiz-row--task">
-                          <input className="tn-input" value={t.title} placeholder="Task" aria-label="Task" onChange={(e) => up({ title: e.target.value })} />
-                          <select className="tn-input" value={t.trade} aria-label="Trade" onChange={(e) => up({ trade: e.target.value })}>{[...new Set([...trades, t.trade])].map((x) => <option key={x}>{x}</option>)}</select>
-                          <select className="tn-input" value={t.zone} aria-label="Zone" onChange={(e) => up({ zone: e.target.value as "critical" | "general" })}><option value="critical">{d.zones.critical || "Critical"}</option><option value="general">{d.zones.general || "General"}</option></select>
-                          <input className="tn-input" type="number" min={1} value={t.start_day} aria-label="Starts on day" title="Starts on day" onChange={(e) => up({ start_day: Number(e.target.value) || 1 })} />
-                          <input className="tn-input" type="number" min={1} value={t.duration_days} aria-label="Days" title="Days" onChange={(e) => up({ duration_days: Number(e.target.value) || 1 })} />
-                          <button type="button" className="tn-btn tn-btn--quiet" aria-label="Remove" onClick={() => patch({ tasks: d.tasks.filter((_, j) => j !== i) })}><Icon name="x" /></button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                );
-              })}
-            </div>
-            <p className="tn-caption">Columns: task · trade · zone · starts on day · number of days.</p>
+            <PlanEditor show="tasks" value={{ tasks: d.tasks, materials: d.materials }} onChange={(v) => patch(v)} phases={phases} trades={trades} zones={d.zones} usualDays={d.days} />
+            {spanDays(d.tasks) > 0 && spanDays(d.tasks) !== d.days ? (
+              <p className="tn-caption">The usual length is {d.days} days. <button type="button" className="tn-btn tn-btn--quiet" onClick={() => patch({ days: spanDays(d.tasks) })}>Make it {spanDays(d.tasks)} days</button></p>
+            ) : null}
           </div>
         ) : null}
 
@@ -369,25 +370,8 @@ export function Wizard({ tutorial: tutorialDefault, initialName, templateId, ini
           <div className="stack-4">
             <div className="tn-row">
               <button type="button" className="tn-btn" onClick={useExampleMaterials}><Icon name="bolt" />Fill with the IVF example</button>
-              <button type="button" className="tn-btn tn-btn--quiet" onClick={() => patch({ materials: [...d.materials, { item: "", trade: trades[0], qty: null, unit: "", lead_time_days: 7, need_day: 1 }] })}><Icon name="plus" size="sm" />Material</button>
             </div>
-            <div className="rows">
-              {d.materials.length === 0 ? <div className="empty">No materials yet.</div> : d.materials.map((m, i) => {
-                const up = (p: Partial<typeof m>) => patch({ materials: d.materials.map((x, j) => (j === i ? { ...x, ...p } : x)) });
-                return (
-                  <div key={i} className="rowi wiz-row wiz-row--mat">
-                    <input className="tn-input" value={m.item} placeholder="Item" aria-label="Item" onChange={(e) => up({ item: e.target.value })} />
-                    <select className="tn-input" value={m.trade} aria-label="Trade" onChange={(e) => up({ trade: e.target.value })}>{[...new Set([...trades, m.trade])].map((x) => <option key={x}>{x}</option>)}</select>
-                    <input className="tn-input" type="number" value={m.qty ?? ""} placeholder="Qty" aria-label="Quantity" onChange={(e) => up({ qty: e.target.value === "" ? null : Number(e.target.value) })} />
-                    <input className="tn-input" value={m.unit} placeholder="Unit" aria-label="Unit" onChange={(e) => up({ unit: e.target.value })} />
-                    <input className="tn-input" type="number" min={0} value={m.lead_time_days} aria-label="Lead time in days" title="Lead time (days)" onChange={(e) => up({ lead_time_days: Number(e.target.value) || 0 })} />
-                    <input className="tn-input" type="number" min={1} value={m.need_day} aria-label="Needed on day" title="Needed on day" onChange={(e) => up({ need_day: Number(e.target.value) || 1 })} />
-                    <button type="button" className="tn-btn tn-btn--quiet" aria-label="Remove" onClick={() => patch({ materials: d.materials.filter((_, j) => j !== i) })}><Icon name="x" /></button>
-                  </div>
-                );
-              })}
-            </div>
-            <p className="tn-caption">Columns: item · trade · quantity · unit · lead time in days · needed on day. Order-by = needed day − lead time.</p>
+            <PlanEditor show="materials" value={{ tasks: d.tasks, materials: d.materials }} onChange={(v) => patch(v)} phases={phases} trades={trades} zones={d.zones} />
           </div>
         ) : null}
 
@@ -400,7 +384,7 @@ export function Wizard({ tutorial: tutorialDefault, initialName, templateId, ini
             <dt>Trades</dt><dd>{trades.join(", ")}</dd>
             <dt>Zones</dt><dd>{d.zones.critical} · {d.zones.general}</dd>
             <dt>Project details</dt><dd>{d.fields.length ? d.fields.map((f) => `${f.label}${f.required ? " (required)" : ""}`).join(", ") : "None"}</dd>
-            <dt>Tasks</dt><dd>{d.tasks.filter((t) => t.title.trim()).length}</dd>
+            <dt>Tasks</dt><dd>{d.tasks.filter((t) => t.title.trim()).length} · {spanDays(d.tasks)} days end to end</dd>
             <dt>Materials</dt><dd>{d.materials.filter((m) => m.item.trim()).length}</dd>
           </dl>
         ) : null}

@@ -1,6 +1,7 @@
 // Offline demo data: a TypeScript port of supabase reseed_demo(), used only when TENSOR_FIXTURE=1.
 // Keep in step with supabase/migrations/*_learning_seed.sql.
 import { addDays, today } from "../dates";
+import { IVF_EXAMPLE } from "../examples";
 import { DEFAULT_CONFIG } from "../templateConfig";
 
 export type Row = Record<string, unknown>;
@@ -8,41 +9,6 @@ export type Tables = Record<string, Row[]>;
 
 const uuid = () => crypto.randomUUID();
 const at = (date: string, hhmm: string) => new Date(`${date}T${hhmm}:00+05:30`).toISOString();
-
-const TEMPLATE_TASKS: [string, string, string, "critical" | "general", number, number][] = [
-  ["Site setup", "Site survey and marking", "Civil", "general", 0, 2],
-  ["Site setup", "Demolition and debris removal", "Civil", "general", 1, 3],
-  ["Services", "Electrical conduit rough-in", "Electrical", "general", 4, 5],
-  ["Services", "MGPS copper piping", "MGPS", "critical", 6, 5],
-  ["Services", "Ducting installation", "HVAC", "critical", 8, 6],
-  ["Build", "Gypsum partitions and ceiling", "Civil", "general", 10, 7],
-  ["Build", "Modular OT wall panels", "Panelling", "critical", 16, 6],
-  ["Build", "Glass partitions, embryology lab", "Glazing", "critical", 18, 3],
-  ["Finishes", "Epoxy flooring, OT and lab", "Flooring", "critical", 22, 4],
-  ["Finishes", "Vinyl flooring, reception", "Flooring", "general", 24, 3],
-  ["Finishes", "Sanitary fittings", "Sanitary", "general", 26, 3],
-  ["Finishes", "Hermetic doors", "Doors", "critical", 28, 2],
-  ["HVAC", "AHU installation", "HVAC", "critical", 24, 5],
-  ["HVAC", "HEPA filters and validation", "HVAC", "critical", 34, 3],
-  ["Handover", "Cryostorage room fit-out", "Panelling", "critical", 32, 4],
-  ["Handover", "Deep clean and snag list", "Civil", "general", 40, 3],
-  ["Handover", "Handover to client", "Coordination", "general", 44, 1],
-];
-
-const TEMPLATE_MATERIALS: [string, string, number, string, number, number][] = [
-  ["Gypsum boards", "Civil", 120, "sheets", 4, 10],
-  ["MGPS copper pipes", "MGPS", 1, "set", 10, 6],
-  ["GI ducting", "HVAC", 1, "set", 7, 8],
-  ["Modular OT wall panels", "Panelling", 1, "set", 21, 16],
-  ["Glass partition panels", "Glazing", 6, "panels", 10, 18],
-  ["Cleanroom LED lights", "Electrical", 24, "fixtures", 12, 20],
-  ["Epoxy flooring kit", "Flooring", 1, "kit", 7, 22],
-  ["Vinyl flooring", "Flooring", 80, "sqm", 7, 24],
-  ["AHU unit", "HVAC", 1, "unit", 28, 24],
-  ["Sanitary fittings", "Sanitary", 1, "set", 5, 26],
-  ["Hermetic doors", "Doors", 3, "doors", 18, 28],
-  ["HEPA filters", "HVAC", 8, "filters", 14, 34],
-];
 
 export function seedTables(keep: Row[] = []): Tables {
   const d = today();
@@ -67,8 +33,17 @@ export function seedTables(keep: Row[] = []): Tables {
 
   const tpl = uuid();
   const templates = [{ id: tpl, name: "IVF lab — standard fit-out", description: "Turnkey IVF clinic: OT, embryology lab, cryostorage, collection room plus reception and consult.", default_days: 45, ...DEFAULT_CONFIG }];
-  const template_tasks = TEMPLATE_TASKS.map(([phase, title, trade, zone, start_day, duration_days], i) => ({ id: uuid(), template_id: tpl, phase, title, trade, zone, start_day, duration_days, sort: i + 1 }));
-  const template_materials = TEMPLATE_MATERIALS.map(([item, trade, qty, unit, lead_time_days, need_day]) => ({ id: uuid(), template_id: tpl, item, trade, qty, unit, lead_time_days, need_day }));
+  const ids = new Map([...IVF_EXAMPLE.tasks, ...IVF_EXAMPLE.materials].map((r) => [r.key, uuid()]));
+  const template_tasks = IVF_EXAMPLE.tasks.map((t, i) => ({
+    id: ids.get(t.key)!, template_id: tpl, phase: t.phase, title: t.title, trade: t.trade, zone: t.zone, start_day: t.start_day, duration_days: t.duration_days, sort: i + 1,
+  }));
+  const template_materials = IVF_EXAMPLE.materials.map((m) => ({
+    id: ids.get(m.key)!, template_id: tpl, item: m.item, trade: m.trade, qty: m.qty, unit: m.unit, lead_time_days: m.lead_time_days, need_day: m.need_day,
+  }));
+  const schedule = {
+    tasks: Object.fromEntries(IVF_EXAMPLE.tasks.filter((t) => t.ref).map((t) => [ids.get(t.key)!, { rule: t.rule, ref: ids.get(t.ref!)!, lag: t.lag }])),
+    materials: Object.fromEntries(IVF_EXAMPLE.materials.filter((m) => m.ref).map((m) => [ids.get(m.key)!, { ref: ids.get(m.ref!)!, offset: m.offset }])),
+  };
 
   const project = (code: string, name: string, city: string, start: string, status: string, doctor: string | null, sup: string, notes: string, token?: string): Row => ({
     id: uuid(), code, name, city, template_id: tpl, doctor_id: doctor ? pid(doctor) : null, supervisor_id: pid(sup), coordinator_id: pid("Office coordinator"),
@@ -183,7 +158,7 @@ export function seedTables(keep: Row[] = []): Tables {
   return {
     people, templates, template_tasks, template_materials, projects, tasks, materials, updates,
     decisions: [{ id: uuid(), project_id: gun.id, question: "Approve OT wall finish: white antimicrobial HPL", asked_at: at(addDays(d, -2), "12:00"), answer: null, answer_note: null, answered_at: null }],
-    app_settings: [{ key: "autopilot", value: { enabled: false, min_confidence: 0.9 } }],
+    app_settings: [{ key: "autopilot", value: { enabled: false, min_confidence: 0.9 } }, { key: `schedule:${tpl}`, value: schedule }],
     notifications: [],
   };
 }

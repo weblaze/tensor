@@ -3,13 +3,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireOffice } from "@/lib/auth";
 import { db, must } from "@/lib/db";
-import type { Material, Project, Task, Zone } from "@/lib/types";
+import type { PlanMaterial, PlanTask } from "@/lib/planner";
+import { chainTasks } from "@/lib/schedule";
+import { configOf } from "@/lib/templateConfig";
+import { loadTemplatePlan, saveTemplatePlan } from "@/lib/templatePlan";
+import type { Material, Project, Task } from "@/lib/types";
 
 function str(form: FormData, key: string): string {
   return String(form.get(key) ?? "").trim();
-}
-function int(form: FormData, key: string, min = 0): number {
-  return Math.max(min, Math.round(Number(str(form, key)) || 0));
 }
 function done(path: string, msg: string): never {
   revalidatePath("/", "layout");
@@ -29,54 +30,64 @@ export async function createTemplateAction(form: FormData) {
   const sb = db();
 
   let days = 45;
-  let tasks: Record<string, unknown>[] = [];
-  let materials: Record<string, unknown>[] = [];
+  let config: ReturnType<typeof configOf> | null = null;
+  let tasks: PlanTask[] = [];
+  let materials: PlanMaterial[] = [];
   if (from.startsWith("template:")) {
-    const id = from.slice(9);
-    const [t, tt, tm] = await Promise.all([
-      sb.from("templates").select("default_days").eq("id", id).single(),
-      sb.from("template_tasks").select("phase, title, trade, zone, start_day, duration_days, sort").eq("template_id", id),
-      sb.from("template_materials").select("item, trade, qty, unit, lead_time_days, need_day").eq("template_id", id),
-    ]);
-    days = (t.data?.default_days as number) ?? 45;
-    tasks = tt.data ?? [];
-    materials = tm.data ?? [];
+    const source = await loadTemplatePlan(from.slice(9));
+    if (!source) done("/settings/templates", "That template is no longer there");
+    days = source.template.default_days;
+    config = configOf(source.template);
+    // New keys, with the links between tasks kept.
+    const keys = new Map([...source.tasks, ...source.materials].map((r) => [r.key, crypto.randomUUID()]));
+    tasks = source.tasks.map((t) => ({ ...t, key: keys.get(t.key)!, ref: t.ref ? keys.get(t.ref) : null }));
+    materials = source.materials.map((m) => ({ ...m, key: keys.get(m.key)!, ref: m.ref ? keys.get(m.ref) : null }));
   } else if (from.startsWith("project:")) {
     const id = from.slice(8);
     const [p, pt, pm] = await Promise.all([
       sb.from("projects").select("*").eq("id", id).single(),
-      sb.from("tasks").select("*").eq("project_id", id).order("sort"),
+      sb.from("tasks").select("*").eq("project_id", id).order("planned_start"),
       sb.from("materials").select("*").eq("project_id", id),
     ]);
     const project = p.data as Project;
     days = project.planned_days;
-    tasks = ((pt.data ?? []) as Task[]).map((t, i) => ({
-      phase: t.phase, title: t.title, trade: t.trade, zone: t.zone,
+    config = configOf(project);
+    const order = config.phases;
+    const rows = ((pt.data ?? []) as Task[]).sort((a, b) => order.indexOf(a.phase) - order.indexOf(b.phase) || a.planned_start.localeCompare(b.planned_start));
+    // The project's actual dates become days, then links ("after task 3"), so the copy reads as a chain.
+    tasks = chainTasks(rows.map((t): PlanTask => ({
+      key: crypto.randomUUID(), phase: t.phase, title: t.title, trade: t.trade, zone: t.zone, source: "template",
       start_day: Math.max(0, daysBetween(t.planned_start, project.start_date)),
       duration_days: Math.max(1, daysBetween(t.planned_end, t.planned_start) + 1),
-      sort: i + 1,
-    }));
+    })));
     // Use the lead time the order actually took when the project recorded it.
-    materials = ((pm.data ?? []) as Material[]).map((m) => ({
-      item: m.item, trade: m.trade, qty: m.qty, unit: m.unit,
+    materials = ((pm.data ?? []) as Material[]).map((m): PlanMaterial => ({
+      key: crypto.randomUUID(), item: m.item, trade: m.trade, qty: m.qty, unit: m.unit, source: "template",
       lead_time_days: m.ordered_at && m.received_at ? Math.max(1, daysBetween(m.received_at.slice(0, 10), m.ordered_at.slice(0, 10))) : m.lead_time_days,
       need_day: Math.max(0, daysBetween(m.need_by, project.start_date)),
     }));
   }
 
-  const tpl = must(await sb.from("templates").insert({ name, description: str(form, "description") || null, default_days: days }).select("id").single(), "create template") as { id: string };
-  if (tasks.length) must(await sb.from("template_tasks").insert(tasks.map((t) => ({ ...t, template_id: tpl.id }))), "copy tasks");
-  if (materials.length) must(await sb.from("template_materials").insert(materials.map((m) => ({ ...m, template_id: tpl.id }))), "copy materials");
-  done(`/settings/templates/${tpl.id}`, `Template created with ${tasks.length} tasks and ${materials.length} materials`);
+  const tpl = must(await sb.from("templates").insert({
+    name, description: str(form, "description") || null, default_days: days,
+    ...(config ? { phases: config.phases, task_statuses: config.task_statuses, trades: config.trades, zone_labels: config.zone_labels, project_fields: config.project_fields } : {}),
+  }).select("id").single(), "create template") as { id: string };
+  const saved = await saveTemplatePlan(tpl.id, tasks, materials);
+  done(`/settings/templates/${tpl.id}`, `Template created with ${saved.tasks} tasks and ${saved.materials} materials`);
 }
 
-export async function updateTemplateAction(form: FormData) {
+/** Save the plan editor on a template page. */
+export async function saveTemplatePlanAction(templateId: string, tasks: PlanTask[], materials: PlanMaterial[]): Promise<{ ok: boolean; message: string }> {
   await requireOffice();
-  const id = str(form, "id");
-  const name = str(form, "name");
-  if (!name) done(`/settings/templates/${id}`, "A template needs a name");
-  must(await db().from("templates").update({ name, description: str(form, "description") || null, default_days: int(form, "default_days", 1) }).eq("id", id), "save template");
-  done(`/settings/templates/${id}`, "Template saved");
+  try {
+    const { data } = await db().from("templates").select("id").eq("id", templateId).maybeSingle();
+    if (!data) return { ok: false, message: "That template is no longer there" };
+    const saved = await saveTemplatePlan(templateId, tasks, materials);
+    revalidatePath("/", "layout");
+    return { ok: true, message: `Saved ${saved.tasks} tasks and ${saved.materials} materials. New projects use this plan; running ones keep theirs.` };
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
 }
 
 export async function deleteTemplateAction(form: FormData) {
@@ -86,56 +97,8 @@ export async function deleteTemplateAction(form: FormData) {
   const { count } = await db().from("projects").select("id", { count: "exact", head: true }).eq("template_id", id);
   if (count) done(`/settings/templates/${id}`, `${count} ${count === 1 ? "project uses" : "projects use"} this template, so it stays. Rename it instead.`);
   must(await db().from("templates").delete().eq("id", id), "delete template");
+  await db().from("app_settings").delete().eq("key", `schedule:${id}`);
   done("/settings/templates", "Template deleted");
-}
-
-export async function saveTemplateTaskAction(form: FormData) {
-  await requireOffice();
-  const templateId = str(form, "template_id");
-  const id = str(form, "id");
-  const title = str(form, "title");
-  if (!title) done(`/settings/templates/${templateId}`, "A task needs a title");
-  const row = {
-    template_id: templateId,
-    title,
-    phase: str(form, "phase") || "Build",
-    trade: str(form, "trade") || "Civil",
-    zone: (str(form, "zone") || "general") as Zone,
-    // The form counts from day 1; the database from day 0.
-    start_day: int(form, "start_day", 1) - 1,
-    duration_days: int(form, "duration_days", 1),
-  };
-  if (id) must(await db().from("template_tasks").update(row).eq("id", id), "save task");
-  else must(await db().from("template_tasks").insert({ ...row, sort: 999 }), "add task");
-  done(`/settings/templates/${templateId}`, `${id ? "Saved" : "Added"}: ${title}`);
-}
-
-export async function saveTemplateMaterialAction(form: FormData) {
-  await requireOffice();
-  const templateId = str(form, "template_id");
-  const id = str(form, "id");
-  const item = str(form, "item");
-  if (!item) done(`/settings/templates/${templateId}`, "A material needs a name");
-  const row = {
-    template_id: templateId,
-    item,
-    trade: str(form, "trade") || "Civil",
-    qty: str(form, "qty") ? Number(str(form, "qty")) || null : null,
-    unit: str(form, "unit") || null,
-    lead_time_days: int(form, "lead_time_days"),
-    need_day: int(form, "need_day", 1) - 1,
-  };
-  if (id) must(await db().from("template_materials").update(row).eq("id", id), "save material");
-  else must(await db().from("template_materials").insert(row), "add material");
-  done(`/settings/templates/${templateId}`, `${id ? "Saved" : "Added"}: ${item}`);
-}
-
-export async function deleteTemplateRowAction(form: FormData) {
-  await requireOffice();
-  const templateId = str(form, "template_id");
-  const table = str(form, "kind") === "material" ? "template_materials" : "template_tasks";
-  must(await db().from(table).delete().eq("id", str(form, "id")).eq("template_id", templateId), "delete row");
-  done(`/settings/templates/${templateId}`, "Removed from the template");
 }
 
 // ---------- Setup wizard ----------
@@ -149,14 +112,15 @@ export interface WizardTemplate {
   trades: string[];
   zones: { critical: string; general: string };
   fields: { label: string; kind: "text" | "phone" | "person" | "date"; required: boolean; help?: string }[];
-  tasks: { phase: string; title: string; trade: string; zone: "critical" | "general"; start_day: number; duration_days: number }[];
-  materials: { item: string; trade: string; qty: number | null; unit: string; lead_time_days: number; need_day: number }[];
+  /** Days count from 0 (the first day); links say what each task waits for. */
+  tasks: PlanTask[];
+  materials: PlanMaterial[];
 }
 
 const clean = (s: unknown, max = 80) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const uniq = (xs: string[]) => [...new Set(xs.map((x) => clean(x)).filter(Boolean))];
 
-/** Save what the setup wizard collected as a template. Days in the payload count from 1. */
+/** Save what the setup wizard collected as a template. */
 export async function createTemplateFromWizardAction(input: WizardTemplate, templateId?: string): Promise<{ error: string } | never> {
   await requireOffice();
   const name = clean(input.name, 120);
@@ -181,7 +145,6 @@ export async function createTemplateFromWizardAction(input: WizardTemplate, temp
     const f = input.fields[i];
     return { key, label, kind: ["text", "phone", "person", "date"].includes(f.kind) ? f.kind : "text", required: !!f.required, ...(f.help ? { help: clean(f.help, 120) } : {}) };
   }).filter((f) => f.label);
-  const day = (n: number) => Math.max(0, Math.min(days - 1, Math.round(Number(n) || 1) - 1));
 
   const sb = db();
   const row = {
@@ -196,35 +159,18 @@ export async function createTemplateFromWizardAction(input: WizardTemplate, temp
   };
   let tpl: { id: string };
   if (templateId) {
-    // Editing an existing template's setup replaces its plan rows; running projects keep their own copies.
+    // Running projects keep their own copies, so editing the setup never changes them.
     tpl = must(await sb.from("templates").update(row).eq("id", templateId).select("id").single(), "save template") as { id: string };
-    must(await sb.from("template_tasks").delete().eq("template_id", tpl.id), "replace tasks");
-    must(await sb.from("template_materials").delete().eq("template_id", tpl.id), "replace materials");
   } else {
     tpl = must(await sb.from("templates").insert(row).select("id").single(), "create template") as { id: string };
   }
-
-  const tasks = input.tasks.filter((t) => clean(t.title)).map((t, i) => ({
-    template_id: tpl.id,
-    phase: phases.includes(clean(t.phase)) ? clean(t.phase) : phases[0],
-    title: clean(t.title, 120),
-    trade: clean(t.trade) || trades[0],
-    zone: t.zone === "critical" ? "critical" : "general",
-    start_day: day(t.start_day),
-    duration_days: Math.max(1, Math.round(Number(t.duration_days) || 1)),
-    sort: i + 1,
-  }));
-  const materials = input.materials.filter((m) => clean(m.item)).map((m) => ({
-    template_id: tpl.id,
-    item: clean(m.item, 120),
-    trade: clean(m.trade) || trades[0],
-    qty: m.qty === null || m.qty === undefined || Number.isNaN(Number(m.qty)) ? null : Number(m.qty),
-    unit: clean(m.unit, 20) || null,
-    lead_time_days: Math.max(0, Math.round(Number(m.lead_time_days) || 0)),
-    need_day: day(m.need_day),
-  }));
-  if (tasks.length) must(await sb.from("template_tasks").insert(tasks), "save tasks");
-  if (materials.length) must(await sb.from("template_materials").insert(materials), "save materials");
+  const saved = await saveTemplatePlan(
+    tpl.id,
+    input.tasks.map((t) => ({ ...t, phase: phases.includes(clean(t.phase)) ? clean(t.phase) : phases[0], trade: clean(t.trade) || trades[0], source: "template" })),
+    input.materials.map((m) => ({ ...m, trade: clean(m.trade) || trades[0], source: "template" })),
+  );
+  const tasks = { length: saved.tasks };
+  const materials = { length: saved.materials };
   done(`/settings/templates/${tpl.id}`, templateId
     ? `Setup saved: ${phases.length} phases, ${tasks.length} tasks, ${materials.length} materials. Running projects keep their own copy.`
     : `Your template is ready: ${phases.length} phases, ${tasks.length} tasks, ${materials.length} materials. Plan a project from it next.`);

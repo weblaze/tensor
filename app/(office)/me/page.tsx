@@ -10,15 +10,11 @@ import type { Decision, Material, Project, Task, Update } from "@/lib/types";
 import { Clear, DayCounter, Flash, MaterialStatusTag, StatusTag, TradeTag } from "@/components/ui";
 import { CopyLink } from "@/components/CopyLink";
 import { Icon } from "@/components/Icon";
-import { materialStatusAction, taskStatusAction } from "../actions";
+import { Do } from "@/components/Edit";
 import { ChangePassphrase } from "./ChangePassphrase";
 import { SendUpdate } from "./SendUpdate";
 
 export const metadata = { title: "My work" };
-
-function Hidden({ fields }: { fields: Record<string, string> }) {
-  return <>{Object.entries(fields).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}</>;
-}
 
 const ROUTE_WORD: Record<string, string> = { doctor: "the doctor", procurement: "procurement", head: "the head" };
 
@@ -106,10 +102,7 @@ async function SupervisorView({ viewer }: { viewer: Viewer }) {
                               : late > 0 ? <StatusTag tone="attention">Late {plural(late, "day")}</StatusTag>
                               : <StatusTag icon={t.status === "doing" ? "bolt" : "clock"}>{statusLabel(cfg, t.status, t.status_label)}</StatusTag>}
                             {next ? (
-                              <form action={taskStatusAction}>
-                                <Hidden fields={{ id: t.id, status: next.kind, label: next.label, back: "/me" }} />
-                                <button className="tn-btn">{next.label}</button>
-                              </form>
+                              <Do cmd={{ type: "task.status", id: t.id, status: next.kind, label: next.label }}>{next.label}</Do>
                             ) : null}
                           </div>
                         </div>
@@ -212,9 +205,9 @@ async function ProcurementView() {
                   <div className="rowi__side">
                     <MaterialStatusTag status={m.status} daysToOrder={diffDays(m.order_by, t0)} />
                     {m.status === "ordered" ? (
-                      <form action={materialStatusAction}><Hidden fields={{ id: m.id, status: "received", back: "/me" }} /><button className="tn-btn">Mark received</button></form>
+                      <Do cmd={{ type: "material.status", id: m.id, status: "received" }}>Mark received</Do>
                     ) : (
-                      <form action={materialStatusAction}><Hidden fields={{ id: m.id, status: "ordered", back: "/me" }} /><button className="tn-btn">{m.status === "issue" ? "Reordered" : "Mark ordered"}</button></form>
+                      <Do cmd={{ type: "material.status", id: m.id, status: "ordered" }}>{m.status === "issue" ? "Reordered" : "Mark ordered"}</Do>
                     )}
                   </div>
                 </div>

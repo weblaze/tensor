@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { addDays, diffDays, fmtShort, plural } from "@/lib/dates";
 import type { PlanMaterial, PlanPreview, PlanTask } from "@/lib/planner";
+import { dayRange, settle } from "@/lib/schedule";
 import type { ProjectFieldDef } from "@/lib/templateConfig";
 import { createProjectAction, previewPlanAction } from "../../actions";
 import { Icon } from "@/components/Icon";
@@ -64,8 +65,10 @@ export function Planner(props: {
     return n;
   });
 
-  const tasks = plan?.tasks ?? [];
-  const materials = plan?.materials ?? [];
+  // Unticked tasks take no time, so work that waits for them moves up.
+  const settled = useMemo(() => settle(plan?.tasks ?? [], plan?.materials ?? [], excluded), [plan, excluded]);
+  const tasks = settled.tasks;
+  const materials = settled.materials;
   const phases = useMemo(() => [...new Set(tasks.map((t) => t.phase))], [tasks]);
   const keptTasks = tasks.filter((t) => !excluded.has(t.key));
   const keptMaterials = materials.filter((m) => !excluded.has(m.key));
@@ -176,7 +179,7 @@ export function Planner(props: {
               {loading ? "Building plan" : `${plural(keptTasks.length, "task")} · ${plural(keptMaterials.length, "material")}${suggestions ? ` · ${plural(suggestions, "suggestion")} marked` : ""}`}
             </span>
           </div>
-          <span className="tn-caption">Untick anything you do not need.</span>
+          <span className="tn-caption">Untick anything you do not need; work that waits for it moves up.</span>
         </div>
 
         {lateOrders.length ? (
@@ -237,6 +240,7 @@ function TaskRow({ t, start, off, onToggle }: { t: PlanTask; start: string; off:
           <span className="tn-tag tn-tag--trade">{t.trade}</span>
           <span className={`tn-zone tn-zone--${t.zone}`}>{t.zone === "critical" ? "Critical" : "General"}</span>
           <span className="tn-data">{s === e ? fmtShort(s) : `${fmtShort(s)} – ${fmtShort(e)}`}</span>
+          <span className="tn-caption">{dayRange(t.start_day, t.duration_days).toLowerCase()}</span>
           <Suggest source={t.source} why={t.why} />
         </span>
       </span>

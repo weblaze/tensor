@@ -6,6 +6,8 @@ import { progressOf } from "@/lib/insights";
 import type { Person, Project, Task } from "@/lib/types";
 import { DayCounter, Flash, StatusTag } from "@/components/ui";
 import { Icon } from "@/components/Icon";
+import { menu } from "@/lib/commands";
+import { reportUrl } from "@/lib/report";
 
 export const metadata = { title: "Projects" };
 
@@ -24,6 +26,15 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const t0 = today();
   const open = projects.filter((p) => p.status !== "closed");
   const closed = projects.filter((p) => p.status === "closed");
+  const projectMenu = (p: Project) => menu(`${p.code} · ${p.name}`, [
+    { label: "Open", href: `/projects/${p.id}` },
+    { label: "Tasks", href: `/projects/${p.id}?tab=tasks` },
+    { label: "Materials", href: `/projects/${p.id}?tab=materials` },
+    { label: "Doctor's report", href: `/projects/${p.id}?tab=report` },
+    { sep: true },
+    { label: "Copy the doctor's report link", icon: "copy", copy: reportUrl(p) },
+    { label: "Status", items: (["active", "handover", "closed"] as const).map((s) => ({ label: s[0].toUpperCase() + s.slice(1), checked: p.status === s, command: { type: "project.patch", id: p.id, patch: { status: s } } })) },
+  ]);
 
   return (
     <main className="page">
@@ -39,7 +50,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
         {open.map((p) => {
           const prog = progressOf(p, tasks.filter((t) => t.project_id === p.id), t0);
           return (
-            <Link key={p.id} href={`/projects/${p.id}`} className="card pcard">
+            <Link key={p.id} href={`/projects/${p.id}`} className="card pcard" data-menu={projectMenu(p)}>
               <div className="stack-2" style={{ gap: 2 }}>
                 <span className="tn-data tn-muted">{p.code}</span>
                 <span className="pcard__name">{p.name}</span>
@@ -61,7 +72,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
           </div>
           <div className="rows">
             {closed.map((p) => (
-              <Link key={p.id} href={`/projects/${p.id}`} className="healthy">
+              <Link key={p.id} href={`/projects/${p.id}`} className="healthy" data-menu={projectMenu(p)}>
                 <StatusTag>Closed</StatusTag>
                 <span style={{ flex: 1 }}><span className="tn-body-strong">{p.name}</span> <span className="tn-muted">· {p.city}</span></span>
                 <span className="tn-data tn-muted">{p.code} · {fmtDate(p.start_date)}</span>

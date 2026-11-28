@@ -5,6 +5,7 @@ import { Nav, type NavItem } from "@/components/Nav";
 import { canManage, getViewer } from "@/lib/auth";
 import { Mark } from "@/components/ui";
 import { Icon } from "@/components/Icon";
+import { SearchButton, Workbench } from "@/components/Workbench";
 import { logout } from "@/app/login/actions";
 
 export const dynamic = "force-dynamic";
@@ -48,7 +49,7 @@ export default async function OfficeLayout({ children }: { children: React.React
       ]
     : [{ href: "/me", label: viewer?.role === "doctor" ? "My clinic" : viewer?.role === "procurement" ? "My orders" : "My sites", icon: "home" }];
   return (
-    <>
+    <Workbench manage={manage}>
       <header className="shell-top">
         <div className="shell-top__inner">
           <Link href={manage ? "/" : "/me"} className="brand">
@@ -57,6 +58,7 @@ export default async function OfficeLayout({ children }: { children: React.React
           </Link>
           <Nav items={items} variant="top" />
           <div className="shell-right">
+            {manage ? <SearchButton /> : null}
             {demoMode() ? <span className="demo-flag" title="Demo deployment with sample data">Demo</span> : null}
             {viewer ? (
               <Link href="/me" className="tn-btn tn-btn--quiet hide-sm" title="Your account">
@@ -74,6 +76,6 @@ export default async function OfficeLayout({ children }: { children: React.React
       </header>
       {ready ? children : <SetupNeeded />}
       {items.length > 1 ? <Nav items={items} variant="bottom" /> : null}
-    </>
+    </Workbench>
   );
 }

@@ -3,7 +3,9 @@ import { db, must } from "./db";
 import { addDays, today } from "./dates";
 import { suggestPlan } from "./ai";
 import { configOf, DEFAULT_CONFIG } from "./templateConfig";
-import type { Source, Template, TemplateMaterial, TemplateTask, Zone } from "./types";
+import { loadTemplatePlan } from "./templatePlan";
+import type { StartRule } from "./schedule";
+import type { Source, Template, Zone } from "./types";
 
 export interface PlanTask {
   key: string;
@@ -13,6 +15,10 @@ export interface PlanTask {
   zone: Zone;
   start_day: number;
   duration_days: number;
+  /** How the start is decided; see lib/schedule. */
+  rule?: StartRule;
+  ref?: string | null;
+  lag?: number;
   source: Source;
   why?: string;
 }
@@ -26,6 +32,9 @@ export interface PlanMaterial {
   lead_time_days: number;
   template_lead_days?: number;
   need_day: number;
+  /** Task it is needed for, and how many days before that task starts. */
+  ref?: string | null;
+  offset?: number;
   source: Source;
   why?: string;
 }
@@ -51,24 +60,14 @@ export async function listTemplates(): Promise<Template[]> {
 /** Template → tasks and materials, with learned tasks, learned lead times and optional AI suggestions. */
 export async function buildPlan(templateId: string, opts: { notes?: string; useAi?: boolean; plannedDays?: number } = {}): Promise<PlanPreview> {
   const sb = db();
-  const [tpl, tt, tm, lt, ll] = await Promise.all([
-    sb.from("templates").select("*").eq("id", templateId).single(),
-    sb.from("template_tasks").select("*").eq("template_id", templateId).order("sort"),
-    sb.from("template_materials").select("*").eq("template_id", templateId).order("need_day"),
+  const [plan, lt, ll] = await Promise.all([
+    loadTemplatePlan(templateId),
     sb.from("learned_tasks").select("*").eq("template_id", templateId),
     sb.from("learned_lead_times").select("*").eq("template_id", templateId),
   ]);
-  const template = must(tpl, "template") as Template;
-  const tasks: PlanTask[] = (must(tt, "template tasks") as TemplateTask[]).map((t) => ({
-    key: `t-${t.id}`,
-    phase: t.phase,
-    title: t.title,
-    trade: t.trade,
-    zone: t.zone,
-    start_day: t.start_day,
-    duration_days: t.duration_days,
-    source: "template",
-  }));
+  if (!plan) throw new Error("template: not found");
+  const { template } = plan;
+  const tasks: PlanTask[] = [...plan.tasks];
 
   const have = new Set(tasks.map((t) => t.title.toLowerCase()));
   for (const l of (lt.data ?? []) as { title: string; phase: string; trade: string; zone: Zone; start_day: number; duration_days: number; projects: number }[]) {
@@ -90,20 +89,15 @@ export async function buildPlan(templateId: string, opts: { notes?: string; useA
   for (const l of (ll.data ?? []) as { item: string; lead_time_days: number; samples: number }[]) {
     learnedLead.set(l.item.toLowerCase(), { days: l.lead_time_days, samples: l.samples });
   }
-  const materials: PlanMaterial[] = (must(tm, "template materials") as TemplateMaterial[]).map((m) => {
+  const materials: PlanMaterial[] = plan.materials.map((m) => {
     const learned = learnedLead.get(m.item.toLowerCase());
-    const changed = learned && learned.days !== m.lead_time_days;
+    if (!learned || learned.days === m.lead_time_days) return { ...m, template_lead_days: m.lead_time_days };
     return {
-      key: `m-${m.id}`,
-      item: m.item,
-      trade: m.trade,
-      qty: m.qty,
-      unit: m.unit,
-      lead_time_days: changed ? learned.days : m.lead_time_days,
+      ...m,
+      lead_time_days: learned.days,
       template_lead_days: m.lead_time_days,
-      need_day: m.need_day,
-      source: changed ? "learned" : "template",
-      why: changed ? `Actual ${learned.days} days across ${learned.samples} past deliveries (template says ${m.lead_time_days})` : undefined,
+      source: "learned",
+      why: `Actual ${learned.days} days across ${learned.samples} past deliveries (template says ${m.lead_time_days})`,
     };
   });
 
@@ -115,14 +109,20 @@ export async function buildPlan(templateId: string, opts: { notes?: string; useA
       plannedDays: opts.plannedDays ?? template.default_days,
       existingTasks: tasks.map((t) => t.title),
       existingMaterials: materials.map((m) => m.item),
+      phases: configOf(template).phases,
+      trades: configOf(template).trades,
     });
     aiEngine = s.engine;
-    s.tasks.forEach((t, i) => tasks.push({ ...t, key: `a-t-${i}`, source: "ai" }));
+    const phases = configOf(template).phases;
+    // A suggestion in a phase this office doesn't have goes beside the template task nearest its day.
+    const near = (day: number) => [...tasks].sort((a, b) => Math.abs(a.start_day - day) - Math.abs(b.start_day - day))[0]?.phase ?? phases[0];
+    s.tasks.forEach((t, i) => tasks.push({ ...t, phase: phases.includes(t.phase) ? t.phase : near(t.start_day), key: `a-t-${i}`, source: "ai" }));
     s.materials.forEach((m, i) => materials.push({ ...m, key: `a-m-${i}`, source: "ai" }));
   }
 
   const order = configOf(template).phases;
-  tasks.sort((a, b) => phaseRank(a.phase, order) - phaseRank(b.phase, order) || a.start_day - b.start_day);
+  // A stable sort: template tasks keep the office's order, suggestions follow them in each phase.
+  tasks.sort((a, b) => phaseRank(a.phase, order) - phaseRank(b.phase, order));
   materials.sort((a, b) => a.need_day - a.lead_time_days - (b.need_day - b.lead_time_days));
   return { tasks, materials, aiEngine };
 }

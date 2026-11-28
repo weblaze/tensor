@@ -74,6 +74,8 @@ export async function suggestPlan(input: {
   plannedDays: number;
   existingTasks: string[];
   existingMaterials: string[];
+  phases?: string[];
+  trades?: string[];
 }): Promise<PlanSuggestion> {
   if (geminiConfigured() && input.notes.trim()) {
     try {

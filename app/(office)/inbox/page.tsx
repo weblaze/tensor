@@ -9,7 +9,8 @@ import { Icon } from "@/components/Icon";
 import type { ReviewItem } from "./ReviewCard";
 import { InboxList } from "./InboxList";
 import { Shortcuts } from "./Shortcuts";
-import { autopilotAction, reopenUpdateAction } from "../actions";
+import { autopilotAction } from "../actions";
+import { Do } from "@/components/Edit";
 import { headName } from "@/lib/config";
 
 export const metadata = { title: "Inbox" };
@@ -127,11 +128,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
                         </span>
                       </div>
                       <div className="rowi__side">
-                        <form action={reopenUpdateAction}>
-                          <input type="hidden" name="id" value={u.id} />
-                          <input type="hidden" name="back" value="/inbox" />
-                          <button className="tn-btn tn-btn--quiet">Reopen</button>
-                        </form>
+                        <Do cmd={{ type: "update.reopen", id: u.id }} tone="quiet">Reopen</Do>
                       </div>
                     </div>
                   );

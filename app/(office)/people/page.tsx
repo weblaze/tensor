@@ -8,6 +8,9 @@ import { CopyLink } from "@/components/CopyLink";
 import { Icon } from "@/components/Icon";
 import { deletePersonAction, newLinkCodeAction, savePersonAction, testMessageAction, unlinkPersonAction } from "../actions";
 import { LoginPanel } from "./LoginPanel";
+import { menu } from "@/lib/commands";
+import { MenuButton } from "@/components/Workbench";
+import { Edit } from "@/components/Edit";
 
 export const metadata = { title: "People" };
 
@@ -82,11 +85,21 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                 {list.map((p) => {
                   const sites = sitesOf(p);
                   return (
-                    <div key={p.id} className={`rowi${p.id === edit ? " rowi--selected" : ""}`}>
+                    <div key={p.id} className={`rowi${p.id === edit ? " rowi--selected" : ""}`} data-menu={menu(p.name, [
+                      { label: "Edit", icon: "settings", href: `/people?edit=${p.id}` },
+                      { label: "Rename", icon: "text", edit: "name" },
+                      p.phone ? { label: `Call ${p.phone}`, icon: "phone", href: `tel:${p.phone.replace(/\s/g, "")}` } : { label: "Add a phone number", icon: "phone", edit: "phone" },
+                      { sep: true },
+                      p.telegram_chat_id ? { label: "Send a test message", icon: "send", command: { type: "person.test", id: p.id } } : null,
+                      !p.telegram_chat_id && ch.linkUrl(p.link_code) ? { label: "Copy their Telegram link", icon: "copy", copy: ch.linkUrl(p.link_code)! } : null,
+                      !p.telegram_chat_id ? { label: "Copy their code", icon: "copy", copy: `/start ${p.link_code}` } : null,
+                      p.telegram_chat_id ? { label: "Disconnect Telegram", icon: "x", danger: true, confirm: true, command: { type: "person.unlink", id: p.id } } : null,
+                    ])}>
                       <div className="rowi__main">
-                        <span className="rowi__title">{p.name}</span>
+                        <span className="rowi__title"><Edit value={p.name} cmd={{ type: "person.patch", id: p.id, patch: {} }} field="name" label="Name" /></span>
                         <span className="rowi__meta">
                           {p.telegram_chat_id ? <StatusTag icon="send">On Telegram</StatusTag> : <StatusTag tone="attention" icon="phone">Telegram not connected</StatusTag>}
+                          {!p.phone ? <span>· <Edit value="" cmd={{ type: "person.patch", id: p.id, patch: {} }} field="phone" placeholder="add phone" label="Phone" /></span> : null}
                           {p.pass_hash ? <span>· web login <span className="tn-data">{p.username}</span></span> : null}
                           {role === "supervisor" || role === "doctor" ? (
                             <span>· {sites.length ? `${role === "doctor" ? "Doctor" : "Supervisor"} of ${sites.map((s) => s.city).join(", ")}` : "No site yet"}</span>
@@ -96,6 +109,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                       <div className="rowi__side">
                         {p.phone ? <a className="tn-btn tn-btn--quiet" href={`tel:${p.phone.replace(/\s/g, "")}`}><Icon name="phone" />Call</a> : null}
                         <a className="tn-btn" href={`/people?edit=${p.id}`}>{p.telegram_chat_id ? "Edit" : "Edit · link"}</a>
+                        <MenuButton label={`Actions for ${p.name}`} />
                       </div>
                     </div>
                   );

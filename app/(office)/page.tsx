@@ -4,49 +4,30 @@ import { exceptionsFor, loadSnapshot, progressOf, type Exception } from "@/lib/i
 import { fmtDate, fmtWhen, plural, today } from "@/lib/dates";
 import { Clear, DayCounter, Flash, StatusTag } from "@/components/ui";
 import { Icon } from "@/components/Icon";
-import { escalateAction, materialStatusAction, remindSupervisorAction } from "./actions";
+import { Do } from "@/components/Edit";
+import { MenuButton } from "@/components/Workbench";
+import { menu, type MenuItem } from "@/lib/commands";
 import { headName } from "@/lib/config";
 import { db } from "@/lib/db";
 
 export const metadata = { title: "Today" };
 
 function ExceptionAction({ e }: { e: Exception }) {
-  if (e.kind === "order_overdue") {
+  if (e.kind === "order_overdue" || e.kind === "order_soon" || e.kind === "material_issue") {
     return (
       <div className="tn-exc__action">
-        <form action={materialStatusAction}>
-          <input type="hidden" name="id" value={e.materialId} />
-          <input type="hidden" name="status" value="ordered" />
-          <input type="hidden" name="back" value="/" />
-          <button className="tn-btn">Mark ordered</button>
-        </form>
-        {!e.escalated ? (
-          <form action={escalateAction}>
-            <input type="hidden" name="id" value={e.materialId} />
-            <input type="hidden" name="back" value="/" />
-            <button className="tn-btn tn-btn--alert">Escalate</button>
-          </form>
-        ) : null}
+        <Do cmd={{ type: "material.status", id: e.materialId!, status: "ordered" }}>{e.kind === "material_issue" ? "Mark reordered" : "Mark ordered"}</Do>
+        {e.kind === "order_overdue" && !e.escalated ? <Do cmd={{ type: "material.escalate", id: e.materialId! }} tone="alert">Escalate</Do> : null}
+        <MenuButton label={`More for ${e.what}`} />
       </div>
-    );
-  }
-  if (e.kind === "order_soon" || e.kind === "material_issue") {
-    return (
-      <form action={materialStatusAction} className="tn-exc__action">
-        <input type="hidden" name="id" value={e.materialId} />
-        <input type="hidden" name="status" value="ordered" />
-        <input type="hidden" name="back" value="/" />
-        <button className="tn-btn">{e.kind === "material_issue" ? "Mark reordered" : "Mark ordered"}</button>
-      </form>
     );
   }
   if (e.kind === "quiet_site") {
     return (
-      <form action={remindSupervisorAction} className="tn-exc__action">
-        <input type="hidden" name="project_id" value={e.projectId} />
-        <input type="hidden" name="back" value="/" />
-        <button className="tn-btn">Remind {e.person ?? "site"}</button>
-      </form>
+      <div className="tn-exc__action">
+        <Do cmd={{ type: "project.remind", id: e.projectId }}>Remind {e.person ?? "site"}</Do>
+        <MenuButton label={`More for ${e.site}`} />
+      </div>
     );
   }
   return (
@@ -54,8 +35,26 @@ function ExceptionAction({ e }: { e: Exception }) {
       <Link className="tn-btn tn-btn--quiet" href={`/projects/${e.projectId}?tab=${e.kind === "decision" ? "report" : "tasks"}`}>
         {e.kind === "decision" ? "Open report" : "Open tasks"}
       </Link>
+      <MenuButton label={`More for ${e.what}`} />
     </div>
   );
+}
+
+function exceptionMenu(e: Exception, head: string): string {
+  const project = `/projects/${e.projectId}`;
+  const items: (MenuItem | null)[] = e.materialId ? [
+    { label: e.kind === "material_issue" ? "Mark reordered" : "Mark ordered", icon: "check", command: { type: "material.status", id: e.materialId, status: "ordered" } },
+    e.kind === "order_overdue" && !e.escalated ? { label: `Escalate to ${head}`, icon: "alert", command: { type: "material.escalate", id: e.materialId } } : null,
+    { label: "Open the material", icon: "external", href: `${project}?tab=materials#m-${e.materialId}` },
+  ] : e.kind === "quiet_site" ? [
+    { label: `Remind ${e.person ?? "the supervisor"}`, icon: "send", command: { type: "project.remind", id: e.projectId } },
+    { label: "Open updates", icon: "external", href: project },
+  ] : e.kind === "decision" ? [
+    { label: "Open the doctor's report tab", icon: "external", href: `${project}?tab=report` },
+  ] : [
+    { label: "Open tasks", icon: "external", href: `${project}?tab=tasks` },
+  ];
+  return menu(`${e.site} · ${e.projectCode}`, [...items, { sep: true }, { label: "Open project", href: project }, { label: "Copy", icon: "copy", copy: `${e.tag}: ${e.what} (${e.site})` }]);
 }
 
 export default async function TodayPage({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
@@ -74,6 +73,15 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const quiet = exceptions.filter((e) => e.kind === "quiet_site").length;
   const sitesWithIssues = new Set(exceptions.map((e) => e.projectId));
   const healthy = active.filter((p) => !sitesWithIssues.has(p.id));
+  const siteMenu = (p: (typeof active)[number]) => menu(`${p.code} · ${p.city}`, [
+    { label: "Open", href: `/projects/${p.id}` },
+    { label: "Tasks", href: `/projects/${p.id}?tab=tasks` },
+    { label: "Materials", href: `/projects/${p.id}?tab=materials` },
+    { label: "Doctor's report", href: `/projects/${p.id}?tab=report` },
+    { sep: true },
+    { label: "Remind the supervisor", icon: "send", command: { type: "project.remind", id: p.id }, disabled: !p.supervisor_id },
+    { label: "Send the doctor's report now", icon: "send", command: { type: "project.report", id: p.id } },
+  ]);
 
   return (
     <main className="page">
@@ -130,7 +138,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             <Clear>All sites are on track. Nothing needs you.</Clear>
           ) : (
             exceptions.map((e) => (
-              <div key={e.key} className="tn-exc">
+              <div key={e.key} className="tn-exc" data-menu={exceptionMenu(e, head)}>
                 <StatusTag tone={e.severity}>{e.tag}</StatusTag>
                 <div className="tn-exc__main">
                   <p className="tn-exc__what">{e.what}</p>
@@ -171,7 +179,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             const last = snap.lastUpdate.get(p.id);
             const sup = p.supervisor_id ? snap.people.get(p.supervisor_id)?.name : null;
             return (
-              <Link key={p.id} href={`/projects/${p.id}`} className="card pcard">
+              <Link key={p.id} href={`/projects/${p.id}`} className="card pcard" data-menu={siteMenu(p)}>
                 <div className="pcard__top">
                   <div className="stack-2" style={{ gap: 2 }}>
                     <span className="tn-data tn-muted">{p.code}</span>
@@ -195,7 +203,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             {healthy.map((p) => {
               const prog = progressOf(p, snap.tasks.filter((t) => t.project_id === p.id), t0);
               return (
-                <Link key={p.id} href={`/projects/${p.id}`} className="healthy">
+                <Link key={p.id} href={`/projects/${p.id}`} className="healthy" data-menu={siteMenu(p)}>
                   <Icon name="check" />
                   <span style={{ flex: 1 }}>
                     <span className="tn-body-strong">{p.city}</span>

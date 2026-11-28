@@ -27,6 +27,8 @@ const PATHS: Record<string, string> = {
   refresh: "M19.5 12a7.5 7.5 0 11-2.2-5.3M19.5 4.5v4h-4",
   calendar: "M4 6h16v14H4V6zM4 10h16M8 3.5V7M16 3.5V7",
   logout: "M9.5 4.5h-5v15h5M14 8l4 4-4 4M18 12H9",
+  search: "M10.5 4a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM15.5 15.5L20 20",
+  dots: "M5.5 12h.01M12 12h.01M18.5 12h.01",
 };
 
 export function Icon({ name, size = "md", title }: { name: keyof typeof PATHS | string; size?: "sm" | "md"; title?: string }) {
