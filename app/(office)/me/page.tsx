@@ -36,9 +36,9 @@ function Account({ viewer }: { viewer: Viewer }) {
       <dl className="kv">
         <dt>Name</dt><dd>{p.name}</dd>
         <dt>Username</dt><dd className="tn-data">{p.username}</dd>
-        <dt>Telegram</dt><dd>{p.telegram_chat_id ? "Linked" : <>Not linked · send <span className="tn-data">/start {p.link_code}</span> to the bot</>}</dd>
+        <dt>WhatsApp</dt><dd>{p.whatsapp_id ? <>Connected as <span className="tn-data">+{p.whatsapp_id}</span></> : <>Not connected · send <span className="tn-data">START {p.link_code}</span> to Tensor&apos;s number</>}</dd>
       </dl>
-      {!p.telegram_chat_id && link ? <CopyLink value={link} label="Telegram link" /> : null}
+      {!p.whatsapp_id && link ? <CopyLink value={link} label="WhatsApp link" /> : null}
       <ChangePassphrase />
     </section>
   );
@@ -120,7 +120,7 @@ async function SupervisorView({ viewer }: { viewer: Viewer }) {
         <section className="stack-4">
           <div className="section__head" style={{ marginBottom: 0 }}><h2 className="tn-heading">My updates</h2><span className="tn-caption">Last 30 days</span></div>
           <div className="rows">
-            {updates.length === 0 ? <div className="empty">Nothing sent yet. Send a photo and a line from Telegram or below.</div> : updates.map((u) => (
+            {updates.length === 0 ? <div className="empty">Nothing sent yet. Send a photo and a line on WhatsApp or below.</div> : updates.map((u) => (
               <div key={u.id} className="rowi">
                 <div className="rowi__main">
                   <span className="rowi__title">{u.note ?? u.raw_text ?? "Photo from site"}</span>

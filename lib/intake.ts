@@ -1,49 +1,53 @@
 import "server-only";
 import { db, MEDIA_BUCKET, must } from "./db";
 import { today } from "./dates";
-import { channel, type Button } from "./messaging";
+import { whatsapp, type Button } from "./messaging";
 import { classify, transcribe, type ClassifyInput, type Example } from "./ai";
 import { maybeAutopilot, setMaterialStatus } from "./routing";
 import { newLinkCode } from "./config";
+import { reportUrl } from "./report";
 import type { Decision, Person, Project, RouteTarget, Update, UpdateKind } from "./types";
 
-// Minimal Telegram update shapes (only what we read).
-interface TgChat { id: number }
-interface TgUser { first_name?: string }
-interface TgPhotoSize { file_id: string; width: number; height: number; file_size?: number }
-interface TgFile { file_id: string; mime_type?: string; duration?: number }
-interface TgMessage {
-  message_id: number;
-  chat: TgChat;
-  from?: TgUser;
-  date: number;
+// Site updates arrive on WhatsApp. Everything Tensor sends here is a reply within the 24 hours after
+// the person wrote, which WhatsApp allows for free.
+
+/** One incoming WhatsApp message, reduced to what Tensor uses. */
+export interface Inbound {
+  /** Sender's WhatsApp id: their number with country code, digits only. */
+  from: string;
+  /** WhatsApp message id, to skip webhook retries. */
+  id: string;
+  /** When it was sent (ISO). */
+  at: string;
+  /** Their WhatsApp profile name. */
+  name?: string;
+  kind: UpdateKind | null;
+  /** Message text, or the caption of a photo or video. */
   text?: string;
-  caption?: string;
-  photo?: TgPhotoSize[];
-  voice?: TgFile;
-  audio?: TgFile;
-  video?: TgFile;
-  video_note?: TgFile;
-  document?: TgFile & { file_name?: string };
-  location?: { latitude: number; longitude: number };
+  mediaId?: string;
+  lat?: number;
+  lng?: number;
+  /** The id of a button or list row they tapped. */
+  tap?: string;
 }
-interface TgCallback { id: string; data?: string; from: TgUser & { id: number }; message?: TgMessage }
-export interface TgUpdate { update_id: number; message?: TgMessage; edited_message?: TgMessage; callback_query?: TgCallback }
 
 const ROLE_HELP: Record<Person["role"], string> = {
-  supervisor: "Send a photo with one line, a text, or a voice note in Hindi. Tensor files it to your site and the office checks it.\nफ़ोटो के साथ एक लाइन, मैसेज या हिंदी में वॉइस नोट भेजें। Tensor इसे आपकी साइट में दर्ज करेगा।",
-  doctor: "You will get a short site report with photos every evening around 9 PM, and questions that need your decision.",
-  procurement: "You will get material alerts here: what to order and by when, and any broken or short deliveries.",
-  head: "You will get escalations and issues that need you. Nothing else.",
-  coordinator: "You will get quiet-site reminders here. Review updates in the Tensor inbox.",
+  supervisor: "Send a photo with one line, a text, or a voice note in Hindi. Tensor files it to your site and the office checks it.\nफ़ोटो के साथ एक लाइन, मैसेज या हिंदी में वॉइस नोट भेजें। Tensor इसे आपकी साइट में दर्ज करेगा।\nWorking at another site? Send SITE.",
+  doctor: "Send REPORT any time to get today's site report with photos. Questions that need your decision show there too.",
+  procurement: "Material alerts come here when you have written to Tensor in the last 24 hours. Your orders are always on the Tensor website.",
+  head: "Escalations come here when you have written to Tensor in the last 24 hours. Everything is on the Tensor website.",
+  coordinator: "Review site updates in the Tensor inbox.",
 };
 
-async function reply(chatId: number, text: string, buttons?: Button[][]) {
-  await channel().sendText(chatId, text, buttons);
+const NOT_LINKED = "This number is not linked to Tensor yet. Send START and the code from the office, for example START 3FA9C1.\nयह नंबर जुड़ा नहीं है। ऑफिस से मिला कोड भेजें, जैसे START 3FA9C1";
+
+async function reply(to: string, text: string, buttons?: Button[][]) {
+  const r = await whatsapp.sendText(to, text, buttons);
+  if (!r.ok) console.warn("[whatsapp] reply failed:", r.error);
 }
 
-async function personByChat(chatId: number): Promise<Person | null> {
-  const { data } = await db().from("people").select("*").eq("telegram_chat_id", chatId).maybeSingle();
+async function personByNumber(waId: string): Promise<Person | null> {
+  const { data } = await db().from("people").select("*").eq("whatsapp_id", waId).maybeSingle();
   return (data as Person | null) ?? null;
 }
 
@@ -63,10 +67,10 @@ async function candidateProjects(person: Person): Promise<Project[]> {
 }
 
 function siteButtons(updateId: string, projects: Project[]): Button[][] {
-  return projects.slice(0, 8).map((p) => [{ text: `${p.city} · ${p.name}`, data: `site:${updateId.slice(0, 8)}:${p.code}` }]);
+  return projects.slice(0, 10).map((p) => [{ text: `${p.city} · ${p.name}`, data: `site:${updateId.slice(0, 8)}:${p.code}` }]);
 }
 
-async function linkChat(chatId: number, code: string, from?: TgUser) {
+async function link(waId: string, code: string, name?: string) {
   const sb = db();
   const clean = code.trim().toUpperCase();
   const { data } = /^[A-Z0-9]{4,12}$/.test(clean)
@@ -74,27 +78,22 @@ async function linkChat(chatId: number, code: string, from?: TgUser) {
     : { data: null };
   const person = data as Person | null;
   if (!person) {
-    await reply(chatId, "That code did not match anyone. Ask the office for your Tensor code and send /start CODE.\nकोड सही नहीं है। ऑफिस से अपना कोड लें।");
+    await reply(waId, "That code did not match anyone. Ask the office for your Tensor code and send START CODE.\nकोड सही नहीं है। ऑफिस से अपना कोड लें।");
     return;
   }
-  await sb.from("people").update({ telegram_chat_id: null }).eq("telegram_chat_id", chatId).neq("id", person.id);
+  await sb.from("people").update({ whatsapp_id: null, whatsapp_last_in: null }).eq("whatsapp_id", waId).neq("id", person.id);
   // A code works once: a fresh one replaces it, so a shared or leaked code cannot take over the link.
-  must(await sb.from("people").update({ telegram_chat_id: chatId, link_code: newLinkCode() }).eq("id", person.id), "link chat");
-  const hello = `Linked as ${person.name}${from?.first_name && !person.name.includes(from.first_name) ? ` (${from.first_name})` : ""}.`;
-  await reply(chatId, `${hello}\n${ROLE_HELP[person.role]}`);
+  must(await sb.from("people").update({ whatsapp_id: waId, whatsapp_last_in: new Date().toISOString(), link_code: newLinkCode() }).eq("id", person.id), "link number");
+  const hello = `Linked as ${person.name}${name && !person.name.includes(name) ? ` (${name})` : ""}.`;
+  await reply(waId, `${hello}\n${ROLE_HELP[person.role]}`);
 }
 
-async function storeMedia(projectCode: string, msg: TgMessage, kind: UpdateKind): Promise<{ path: string; bytes: ArrayBuffer; mime: string } | null> {
-  const fileId =
-    kind === "photo" ? (msg.photo ? [...msg.photo].sort((a, b) => b.width * b.height - a.width * a.height)[0].file_id : msg.document?.file_id)
-    : kind === "voice" ? (msg.voice ?? msg.audio)?.file_id
-    : kind === "video" ? (msg.video ?? msg.video_note)?.file_id
-    : undefined;
-  if (!fileId || !channel().configured()) return null;
+async function storeMedia(projectCode: string, msg: Inbound): Promise<{ path: string; bytes: ArrayBuffer; mime: string } | null> {
+  if (!msg.mediaId || !whatsapp.configured()) return null;
   try {
-    const f = await channel().downloadFile(fileId);
-    const ext = kind === "photo" && f.ext === "bin" ? "jpg" : f.ext;
-    const mime = kind === "photo" && f.mime === "application/octet-stream" ? "image/jpeg" : f.mime;
+    const f = await whatsapp.downloadFile(msg.mediaId);
+    const ext = msg.kind === "photo" && f.ext === "bin" ? "jpg" : f.ext;
+    const mime = msg.kind === "photo" && f.mime === "application/octet-stream" ? "image/jpeg" : f.mime;
     const path = `${projectCode}/${today()}/${crypto.randomUUID()}.${ext}`;
     const up = await db().storage.from(MEDIA_BUCKET).upload(path, f.bytes, { contentType: mime, upsert: false });
     if (up.error) throw new Error(up.error.message);
@@ -103,15 +102,6 @@ async function storeMedia(projectCode: string, msg: TgMessage, kind: UpdateKind)
     console.error("[intake] media store failed:", (e as Error).message);
     return null;
   }
-}
-
-function kindOf(msg: TgMessage): UpdateKind | null {
-  if (msg.photo?.length || msg.document?.mime_type?.startsWith("image/")) return "photo";
-  if (msg.voice || msg.audio) return "voice";
-  if (msg.video || msg.video_note) return "video";
-  if (msg.location) return "location";
-  if (msg.text) return "text";
-  return null;
 }
 
 async function classifyContext(projectId: string) {
@@ -157,50 +147,59 @@ export async function sortUpdate(update: Update, image?: { bytes: ArrayBuffer; m
 }
 
 /** Confirm the filing; a supervisor with several sites gets one-tap buttons to move it if it went to the wrong one. */
-async function confirm(chatId: number, u: Update, project: Project, sites: Project[]) {
+async function confirm(to: string, u: Update, project: Project, sites: Project[]) {
   const trade = u.trade ? ` · ${u.trade}` : "";
-  const others = sites.filter((p) => p.id !== project.id).slice(0, 6);
+  const others = sites.filter((p) => p.id !== project.id).slice(0, 9);
   const hint = others.length ? "\nWrong site? Tap below. / गलत साइट? नीचे दबाएँ।" : "";
   await reply(
-    chatId,
+    to,
     `Logged for ${project.city}${trade}. Office will review.\n${project.city}${trade} में दर्ज हो गया। ऑफिस देखेगा।${hint}`,
     others.length ? others.map((p) => [{ text: `Move to ${p.city}`, data: `mv:${u.id.slice(0, 8)}:${p.code}` }]) : undefined,
   );
 }
 
-async function handleMessage(msg: TgMessage) {
-  const chatId = msg.chat.id;
+/** A doctor asks for the report: reply with today's link for each of their clinics. */
+async function sendReportLinks(to: string, projects: Project[]) {
+  if (!projects.length) return reply(to, "No clinic is linked to you yet. Please call your Design Matrix coordinator.");
+  if (projects.length === 1) {
+    const p = projects[0];
+    return reply(to, `Today's site report for ${p.name}, ${p.city}. It updates through the day; earlier days are inside.`, [[{ text: "Open report", url: reportUrl(p) }]]);
+  }
+  return reply(to, `Today's site reports:\n${projects.map((p) => `${p.name}, ${p.city}: ${reportUrl(p)}`).join("\n")}`);
+}
+
+const WORD = (text: string) => text.trim().replace(/^\//, "").toLowerCase();
+
+export async function handleInbound(msg: Inbound): Promise<void> {
   const text = (msg.text ?? "").trim();
+  const start = /^\/?start\s+([a-z0-9]{4,12})\s*$/i.exec(text);
+  if (start) return link(msg.from, start[1], msg.name);
 
-  if (text.startsWith("/start")) {
-    const code = text.split(/\s+/)[1];
-    if (code) return linkChat(chatId, code, msg.from);
-    const known = await personByChat(chatId);
-    if (known) return reply(chatId, `You are linked as ${known.name}.\n${ROLE_HELP[known.role]}`);
-    return reply(chatId, "Welcome to Tensor. Send /start followed by the code the office gave you, for example /start OM0142.\nऑफिस से मिला कोड भेजें, जैसे /start OM0142");
-  }
+  const person = await personByNumber(msg.from);
+  if (!person) return reply(msg.from, NOT_LINKED);
+  // They wrote, so Tensor may reply (and send their alerts) for the next 24 hours.
+  await db().from("people").update({ whatsapp_last_in: new Date().toISOString() }).eq("id", person.id);
 
-  const person = await personByChat(chatId);
-  if (!person) {
-    return reply(chatId, "This phone is not linked yet. Ask the office for your code, then send /start CODE.\nयह फ़ोन जुड़ा नहीं है। ऑफिस से कोड लेकर /start CODE भेजें।");
-  }
+  if (msg.tap) return handleTap(person, msg.from, msg.tap);
 
-  if (text === "/help") return reply(chatId, ROLE_HELP[person.role]);
+  const word = WORD(text);
+  if (["help", "start", "hi", "hello", "namaste"].includes(word)) return reply(msg.from, `You are linked as ${person.name}.\n${ROLE_HELP[person.role]}`);
 
   const projects = await candidateProjects(person);
 
-  if (text === "/site") {
-    if (!projects.length) return reply(chatId, "No active site is assigned to you. Please call the office.");
-    return reply(chatId, "Which site are you reporting from?\nआप किस साइट से भेज रहे हैं?",
-      projects.slice(0, 8).map((p) => [{ text: `${p.city} · ${p.name}`, data: `setsite:${p.code}` }]));
+  // Doctors read; every message from them gets today's report.
+  if (person.role === "doctor" || ["report", "रिपोर्ट"].includes(word)) return sendReportLinks(msg.from, projects);
+
+  if (word === "site") {
+    if (!projects.length) return reply(msg.from, "No active site is assigned to you. Please call the office.");
+    return reply(msg.from, "Which site are you reporting from?\nआप किस साइट से भेज रहे हैं?",
+      projects.slice(0, 10).map((p) => [{ text: `${p.city} · ${p.name}`, data: `setsite:${p.code}` }]));
   }
-  if (text.startsWith("/")) return reply(chatId, ROLE_HELP[person.role]);
 
-  const kind = kindOf(msg);
-  if (!kind) return reply(chatId, "Please send a photo, a text, a voice note or your location.\nफ़ोटो, मैसेज, वॉइस नोट या लोकेशन भेजें।");
+  if (!msg.kind) return reply(msg.from, "Please send a photo, a text, a voice note or your location.\nफ़ोटो, मैसेज, वॉइस नोट या लोकेशन भेजें।");
 
-  // Telegram retries webhooks; skip a message we already stored.
-  const { data: dup } = await db().from("updates").select("id").eq("person_id", person.id).eq("telegram_message_id", msg.message_id).maybeSingle();
+  // WhatsApp retries webhooks; skip a message already stored.
+  const { data: dup } = await db().from("updates").select("id").eq("person_id", person.id).eq("whatsapp_message_id", msg.id).maybeSingle();
   if (dup) return;
 
   // Resolve the site: the only one, the remembered one, or ask.
@@ -208,31 +207,30 @@ async function handleMessage(msg: TgMessage) {
   if (projects.length === 1) project = projects[0];
   else if (person.current_project_id) project = projects.find((p) => p.id === person.current_project_id) ?? null;
   if (!project && projects.length === 0 && person.role !== "supervisor") {
-    return reply(chatId, "Thanks. There is no active site linked to you, so this was not filed. Please call the office.");
+    return reply(msg.from, "Thanks. There is no active site linked to you, so this was not filed. Please call the office.");
   }
 
-  const media = await storeMedia(project?.code ?? "unassigned", msg, kind);
+  const media = await storeMedia(project?.code ?? "unassigned", msg);
   let transcript: string | null = null;
   let english: string | null = null;
-  if (kind === "voice" && media) {
+  if (msg.kind === "voice" && media) {
     const t = await transcribe({ bytes: media.bytes, mime: media.mime });
     if (t) { transcript = t.original; english = t.english; }
   }
 
-  const raw = msg.caption ?? msg.text ?? null;
   const inserted = must(
     await db().from("updates").insert({
       project_id: project?.id ?? null,
       person_id: person.id,
-      received_at: new Date(msg.date * 1000).toISOString(),
-      kind,
+      received_at: msg.at,
+      kind: msg.kind,
       media_path: media?.path ?? null,
-      raw_text: raw,
+      raw_text: text || null,
       transcript,
-      note: english ?? (kind === "location" ? "Location shared from site" : null),
-      lat: msg.location?.latitude ?? null,
-      lng: msg.location?.longitude ?? null,
-      telegram_message_id: msg.message_id,
+      note: english ?? (msg.kind === "location" ? "Location shared from site" : null),
+      lat: msg.lat ?? null,
+      lng: msg.lng ?? null,
+      whatsapp_message_id: msg.id,
       offered_project_ids: project ? null : projects.map((p) => p.id),
     }).select("*").single(),
     "store update",
@@ -240,32 +238,24 @@ async function handleMessage(msg: TgMessage) {
 
   if (!project) {
     if (!projects.length) {
-      return reply(chatId, "Saved. No site is assigned to you yet, so the office will file it.\nसेव हो गया। ऑफिस इसे सही साइट में डालेगा।");
+      return reply(msg.from, "Saved. No site is assigned to you yet, so the office will file it.\nसेव हो गया। ऑफिस इसे सही साइट में डालेगा।");
     }
-    return reply(chatId, "Which site is this for?\nयह किस साइट का है?", siteButtons(inserted.id, projects));
+    return reply(msg.from, "Which site is this for?\nयह किस साइट का है?", siteButtons(inserted.id, projects));
   }
 
-  const image = kind === "photo" && media ? { bytes: media.bytes, mime: media.mime } : undefined;
+  const image = msg.kind === "photo" && media ? { bytes: media.bytes, mime: media.mime } : undefined;
   const sorted = await sortUpdate(inserted, image);
-  await confirm(chatId, sorted, project, projects);
+  await confirm(msg.from, sorted, project, projects);
 }
 
-async function handleCallback(cb: TgCallback) {
-  const ch = channel();
-  const chatId = cb.message?.chat.id ?? cb.from.id;
-  const data = cb.data ?? "";
-  const person = await personByChat(chatId);
-  if (!person) return ch.answerCallback(cb.id, "Not linked");
+async function handleTap(person: Person, to: string, data: string): Promise<void> {
   const sb = db();
 
   if (data.startsWith("setsite:")) {
-    const code = data.slice(8);
-    const { data: p } = await sb.from("projects").select("*").eq("code", code).maybeSingle();
-    if (!p) return ch.answerCallback(cb.id, "Site not found");
+    const { data: p } = await sb.from("projects").select("*").eq("code", data.slice(8)).maybeSingle();
+    if (!p) return reply(to, "That site was not found.");
     await sb.from("people").update({ current_project_id: p.id }).eq("id", person.id);
-    await ch.answerCallback(cb.id, `${p.city} selected`);
-    if (cb.message) await ch.editButtons(chatId, cb.message.message_id, null);
-    return reply(chatId, `Now reporting for ${p.city} · ${p.name}.\nअब आपकी अपडेट ${p.city} साइट में जाएंगी।`);
+    return reply(to, `Now reporting for ${p.city} · ${p.name}.\nअब आपकी अपडेट ${p.city} साइट में जाएंगी।`);
   }
 
   if (data.startsWith("mv:")) {
@@ -274,66 +264,92 @@ async function handleCallback(cb: TgCallback) {
     const { data: p } = await sb.from("projects").select("*").eq("code", code).maybeSingle();
     const target = p as Project | null;
     const mine = await candidateProjects(person);
-    if (!target || !mine.some((x) => x.id === target.id)) return ch.answerCallback(cb.id, "Not one of your sites");
+    if (!target || !mine.some((x) => x.id === target.id)) return reply(to, "That is not one of your sites.");
     const { data: recent } = await sb.from("updates").select("*").eq("person_id", person.id).order("received_at", { ascending: false }).limit(30);
     const u = ((recent ?? []) as Update[]).find((x) => x.id.startsWith(shortId));
-    if (cb.message) await ch.editButtons(chatId, cb.message.message_id, null);
-    if (!u) return ch.answerCallback(cb.id, "Update not found");
-    if (u.status !== "pending") return ch.answerCallback(cb.id, "The office already reviewed it; call them to move it");
+    if (!u) return reply(to, "That update was not found.");
+    if (u.status !== "pending") return reply(to, "The office has already reviewed it. Call them to move it.");
     await sb.from("people").update({ current_project_id: target.id }).eq("id", person.id);
     const moved = must(await sb.from("updates").update({ project_id: target.id }).eq("id", u.id).select("*").single(), "move update") as Update;
-    const sorted = await sortUpdate(moved);
-    await ch.answerCallback(cb.id, `Moved to ${target.city}`);
-    return confirm(chatId, sorted, target, mine);
+    return confirm(to, await sortUpdate(moved), target, mine);
   }
 
   if (data.startsWith("site:")) {
     const [, shortId, code] = data.split(":");
     const { data: p } = await sb.from("projects").select("*").eq("code", code).maybeSingle();
     const project = p as Project | null;
-    if (!project) return ch.answerCallback(cb.id, "Site not found");
+    if (!project) return reply(to, "That site was not found.");
     const { data: pending } = await sb.from("updates").select("*").eq("person_id", person.id).is("project_id", null)
       .order("received_at", { ascending: false }).limit(20);
     const u = ((pending ?? []) as Update[]).find((x) => x.id.startsWith(shortId));
     await sb.from("people").update({ current_project_id: project.id }).eq("id", person.id);
-    if (cb.message) await ch.editButtons(chatId, cb.message.message_id, null);
-    if (!u) return ch.answerCallback(cb.id, "Already filed");
-    await ch.answerCallback(cb.id, `${project.city}`);
+    if (!u) return reply(to, "Already filed.");
     const filed = must(await sb.from("updates").update({ project_id: project.id, offered_project_ids: null }).eq("id", u.id).select("*").single(), "file update") as Update;
-    const sorted = await sortUpdate(filed);
-    const all = await candidateProjects(person);
-    return confirm(chatId, sorted, project, all);
+    return confirm(to, await sortUpdate(filed), project, await candidateProjects(person));
   }
 
   if (data.startsWith("ord:")) {
     const id = data.slice(4);
-    if (!["procurement", "coordinator", "head"].includes(person.role)) return ch.answerCallback(cb.id, "Only the office can mark orders");
+    if (!["procurement", "coordinator", "head"].includes(person.role)) return reply(to, "Only the office can mark orders.");
     const { data: m } = await sb.from("materials").select("id, item, status").eq("id", id).maybeSingle();
-    if (!m) return ch.answerCallback(cb.id, "Item not found");
+    if (!m) return reply(to, "That item was not found.");
     if (m.status === "to_order" || m.status === "issue") await setMaterialStatus(id, "ordered");
-    await ch.answerCallback(cb.id, `${m.item} marked ordered`);
-    return reply(chatId, `${m.item} marked ordered. Thank you.`);
+    return reply(to, `${m.item} marked ordered. Thank you.`);
   }
 
   if (data.startsWith("dec:")) {
     const [, id, answer] = data.split(":");
-    if (person.role !== "doctor" || !["approved", "change"].includes(answer)) return ch.answerCallback(cb.id);
+    if (person.role !== "doctor" || !["approved", "change"].includes(answer)) return;
     const { data: d } = await sb.from("decisions").select("*, projects!inner(doctor_id)").eq("id", id).maybeSingle();
     const dec = d as (Decision & { projects: { doctor_id: string } }) | null;
-    if (!dec || dec.projects.doctor_id !== person.id) return ch.answerCallback(cb.id, "Not found");
-    if (!dec.answer) {
-      await sb.from("decisions").update({ answer, answered_at: new Date().toISOString() }).eq("id", id);
-    }
-    if (cb.message) await ch.editButtons(chatId, cb.message.message_id, null);
-    await ch.answerCallback(cb.id, answer === "approved" ? "Approved" : "Change requested");
-    return reply(chatId, answer === "approved" ? "Thank you. Your approval is recorded and the team will proceed." : "Noted. The coordinator will call you to discuss the change.");
+    if (!dec || dec.projects.doctor_id !== person.id) return reply(to, "That question was not found.");
+    if (!dec.answer) await sb.from("decisions").update({ answer, answered_at: new Date().toISOString() }).eq("id", id);
+    return reply(to, answer === "approved" ? "Thank you. Your approval is recorded and the team will proceed." : "Noted. The coordinator will call you to discuss the change.");
   }
-
-  return ch.answerCallback(cb.id);
 }
 
-export async function handleTelegramUpdate(update: TgUpdate): Promise<void> {
-  if (update.callback_query) return handleCallback(update.callback_query);
-  const msg = update.message ?? update.edited_message;
-  if (msg && !update.edited_message) return handleMessage(msg);
+// ---------- Webhook payload ----------
+
+interface WaMedia { id: string; mime_type?: string; caption?: string }
+interface WaMessage {
+  from: string;
+  id: string;
+  timestamp: string;
+  type: string;
+  text?: { body: string };
+  image?: WaMedia;
+  audio?: WaMedia & { voice?: boolean };
+  video?: WaMedia;
+  document?: WaMedia & { filename?: string };
+  location?: { latitude: number; longitude: number };
+  interactive?: { type: string; button_reply?: { id: string; title: string }; list_reply?: { id: string; title: string } };
+  button?: { payload?: string; text?: string };
+}
+export interface WaWebhook {
+  object?: string;
+  entry?: { changes?: { field?: string; value?: { contacts?: { wa_id: string; profile?: { name?: string } }[]; messages?: WaMessage[] } }[] }[];
+}
+
+/** Turn Meta's webhook body into the messages Tensor handles (delivery receipts and the rest are ignored). */
+export function parseWebhook(body: WaWebhook): Inbound[] {
+  const out: Inbound[] = [];
+  for (const entry of body.entry ?? []) {
+    for (const change of entry.changes ?? []) {
+      const v = change.value;
+      for (const m of v?.messages ?? []) {
+        const name = v?.contacts?.find((c) => c.wa_id === m.from)?.profile?.name;
+        const base = { from: m.from, id: m.id, at: new Date(Number(m.timestamp) * 1000 || Date.now()).toISOString(), name };
+        const doc = m.document?.mime_type?.startsWith("image/") ? m.document : undefined;
+        if (m.type === "text") out.push({ ...base, kind: "text", text: m.text?.body });
+        else if (m.type === "image" || doc) out.push({ ...base, kind: "photo", mediaId: (m.image ?? doc)!.id, text: (m.image ?? doc)!.caption });
+        else if (m.type === "audio") out.push({ ...base, kind: "voice", mediaId: m.audio?.id });
+        else if (m.type === "video") out.push({ ...base, kind: "video", mediaId: m.video?.id, text: m.video?.caption });
+        else if (m.type === "location") out.push({ ...base, kind: "location", lat: m.location?.latitude, lng: m.location?.longitude });
+        else if (m.type === "interactive") out.push({ ...base, kind: null, tap: m.interactive?.button_reply?.id ?? m.interactive?.list_reply?.id });
+        else if (m.type === "button") out.push({ ...base, kind: null, tap: m.button?.payload, text: m.button?.text });
+        else out.push({ ...base, kind: null });
+      }
+    }
+  }
+  return out;
 }

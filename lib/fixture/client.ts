@@ -28,13 +28,13 @@ function cmp(a: unknown, b: unknown): number {
 function defaults(table: string, row: Row): Row {
   const now = new Date().toISOString();
   const base: Row = { id: crypto.randomUUID() };
-  if (table === "people") Object.assign(base, { link_code: Math.random().toString(16).slice(2, 8).toUpperCase(), telegram_chat_id: null, current_project_id: null, is_demo: false, created_at: now, phone: null });
+  if (table === "people") Object.assign(base, { link_code: Math.random().toString(16).slice(2, 8).toUpperCase(), whatsapp_id: null, whatsapp_last_in: null, current_project_id: null, is_demo: false, created_at: now, phone: null });
   if (table === "projects") Object.assign(base, { status: "active", report_token: crypto.randomUUID().replace(/-/g, "").slice(0, 24), last_report_sent_on: null, created_at: now, order_notes: null });
   if (table === "tasks") Object.assign(base, { status: "todo", done_at: null, source: "template", sort: 0 });
   if (table === "materials") Object.assign(base, { status: "to_order", vendor: null, note: null, ordered_at: null, received_at: null, alert_sent_at: null, escalated_at: null, source: "template" });
   if (table === "updates") Object.assign(base, { received_at: now, is_issue: false, suggested_routes: [], status: "pending", auto_routed: false, final_routes: null, reviewed_at: null });
   if (table === "decisions") Object.assign(base, { asked_at: now, answer: null, answer_note: null, answered_at: null });
-  if (table === "notifications") Object.assign(base, { created_at: now, channel: "telegram", status: "sent", error: null });
+  if (table === "notifications") Object.assign(base, { created_at: now, channel: "whatsapp", status: "sent", error: null });
   if (table === "login_attempts") Object.assign(base, { at: now, ok: false });
   return { ...base, ...row };
 }

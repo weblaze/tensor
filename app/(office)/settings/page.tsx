@@ -5,6 +5,7 @@ import { demoMode, headName } from "@/lib/config";
 import { fmtWhen } from "@/lib/dates";
 import { aiConfigured } from "@/lib/ai";
 import { channel } from "@/lib/messaging";
+import { whatsappNumber } from "@/lib/messaging/whatsapp";
 import { autopilotMeter, getAutopilot } from "@/lib/routing";
 import type { Notification, Person } from "@/lib/types";
 import { Flash, StatusTag } from "@/components/ui";
@@ -43,7 +44,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const names = new Map(((pr.data ?? []) as Pick<Person, "id" | "name">[]).map((p) => [p.id, p.name]));
   const integrations = [
     { name: "Database", ok: true, detail: "Supabase, Mumbai region" },
-    { name: "Telegram bot", ok: channel().configured(), detail: channel().configured() ? `@${process.env.TELEGRAM_BOT_USERNAME ?? "bot"}` : "Add TELEGRAM_BOT_TOKEN; messages are logged below meanwhile" },
+    { name: "WhatsApp", ok: channel().configured(), detail: channel().configured() ? (whatsappNumber() ? `+${whatsappNumber()}` : "Cloud API") : "Add the WhatsApp Cloud API keys; messages are logged below meanwhile" },
     { name: "AI (Gemini)", ok: aiConfigured(), detail: aiConfigured() ? (process.env.GEMINI_MODEL || "gemini-2.5-flash") : "Not set; keyword rules sort updates" },
   ];
 
@@ -119,7 +120,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <section className="section">
         <div className="section__head">
           <h2 className="tn-heading">Messages sent</h2>
-          <span className="tn-caption">Last 30. “Not sent” means the person has not linked Telegram yet.</span>
+          <span className="tn-caption">Last 30. “Not sent” means WhatsApp didn't allow it: the person isn't connected, or hasn't written to Tensor in the last 24 hours.</span>
         </div>
         <div className="rows">
           {outbox.length === 0 ? <div className="empty">No messages yet.</div> : outbox.map((n) => (
@@ -157,7 +158,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <div className="stack-2">
             <span className="tn-stamp">Demo</span>
             <h2 className="tn-heading">Reset demo data</h2>
-            <p className="tn-muted">Puts back the four demo sites with dates relative to today. Telegram links and link codes are kept. Everything else is replaced.</p>
+            <p className="tn-muted">Puts back the four demo sites with dates relative to today. WhatsApp links and link codes are kept. Everything else is replaced.</p>
           </div>
           <form action={resetDemoAction} className="tn-row">
             <label className="tn-field" style={{ flex: 1 }}>

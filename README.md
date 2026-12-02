@@ -1,6 +1,6 @@
 # Tensor
 
-Operations system for Design Matrix: planner → supervisor updates on Telegram (WhatsApp later) → AI sorting → coordinator review → doctor report, procurement alerts and an exceptions-first view for the head.
+Operations system for Design Matrix: planner → supervisor updates on WhatsApp → AI sorting → coordinator review → doctor report, procurement alerts and an exceptions-first view for the head.
 
 Prototype on free tiers. Start with `CLAUDE.md`, then `docs/08-setup-checklist.md`, then `docs/09-run-and-deploy.md`.
 
@@ -8,7 +8,6 @@ Prototype on free tiers. Start with `CLAUDE.md`, then `docs/08-setup-checklist.m
 cp .env.example .env.local   # fill in values; TENSOR_FIXTURE=1 runs without Supabase
 npm install
 npm run dev                  # http://localhost:3000
-npm run poll                 # optional: Telegram bot on localhost
 ```
 
 ## Map
@@ -17,9 +16,9 @@ npm run poll                 # optional: Telegram bot on localhost
 |---|---|
 | `app/(office)/` | Office web app: Today, Inbox, Projects, Planner, People, Settings; server actions in `actions.ts` |
 | `app/r/[token]/` | Public doctor report with decisions |
-| `app/api/telegram/` | Telegram webhook → `lib/intake.ts` |
+| `app/api/whatsapp/` | WhatsApp webhook → `lib/intake.ts` |
 | `app/api/cron/` | Hourly checks → `lib/cron.ts` |
-| `lib/messaging/` | Channel interface; `telegram.ts` is the prototype adapter |
+| `lib/messaging/` | Channel interface; `whatsapp.ts` is the Meta Cloud API adapter |
 | `lib/ai/` | Transcribe, classify, suggest plan; Gemini with keyword fallback |
 | `lib/planner.ts` | Template → tasks and materials, learned tasks and lead times |
 | `lib/routing.ts` | Approve / hold, apply actions, notify, autopilot |

@@ -89,6 +89,8 @@ export interface CommandResult {
   follow?: { label: string; command: Command };
   /** Where to go afterwards. */
   href?: string;
+  /** A link offered beside the message, opened in a new tab (e.g. WhatsApp with the text typed). */
+  link?: { label: string; href: string };
 }
 
 /** One line of a right-click menu. Server pages describe menus as plain data (data-menu). */

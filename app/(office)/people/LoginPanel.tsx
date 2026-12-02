@@ -24,7 +24,7 @@ export function LoginPanel(props: {
         <p className="tn-caption">
           {active
             ? `${props.name} can sign in as “${set?.username ?? props.username}”.${props.lastLogin ? ` Last signed in ${props.lastLogin}.` : " Not signed in yet."}`
-            : `${props.name} has no web login. Telegram works without one.`}
+            : `${props.name} has no web login. WhatsApp works without one.`}
         </p>
       </div>
 
@@ -49,7 +49,7 @@ export function LoginPanel(props: {
           <span className="tn-help">Tensor makes a four-word passphrase if you leave this empty. At least 12 characters if you type one.</span>
         </label>
         {props.linked ? (
-          <label className="check"><input type="checkbox" name="send" defaultChecked /><span>Send it to their Telegram</span></label>
+          <label className="check"><input type="checkbox" name="send" defaultChecked /><span>Send it to their WhatsApp</span></label>
         ) : null}
         <div className="tn-row">
           <button className="tn-btn" disabled={setting}><Icon name="check" />{active ? "New passphrase" : "Give a login"}</button>

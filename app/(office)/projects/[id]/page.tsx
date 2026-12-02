@@ -8,6 +8,8 @@ import { diffDays, fmtDate, fmtShort, fmtTime, fmtWhen, istDate, plural, today }
 import { progressOf } from "@/lib/insights";
 import { phaseRank } from "@/lib/planner";
 import { reportUrl } from "@/lib/report";
+import { shareUrl } from "@/lib/messaging/whatsapp";
+import { whatsappOpen } from "@/lib/notify";
 import { dayRange } from "@/lib/schedule";
 import type { Decision, Material, MaterialStatus, Person, Project, Task, Update } from "@/lib/types";
 import { DayCounter, Flash, KindIcon, MaterialStatusTag, Photo, SourceTag, StatusTag, TradeTag, ZoneTag, stampFor } from "@/components/ui";
@@ -146,16 +148,20 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                 <h2 className="tn-heading">Doctor&apos;s report</h2>
                 <p className="tn-muted">
                   One link that never changes: it always shows today, and earlier days are inside. Share it with the doctor once.
-                  {doc?.telegram_chat_id ? ` ${doc.name} also gets a reminder on Telegram at 9 PM when there are approved updates.` : ""}
+                  {doc ? ` ${doc.name} can send REPORT to Tensor on WhatsApp any time to get it.` : ""}
                   {project.last_report_sent_on ? ` Last sent ${fmtDate(project.last_report_sent_on)}.` : " Not sent yet."}
                 </p>
               </div>
               <CopyLink value={url} label="Doctor report link" />
               <div className="tn-row">
                 <Do cmd={{ type: "project.report", id }} tone="primary" icon="send">Send report now</Do>
+                {doc && !whatsappOpen(doc) && shareUrl(doc.whatsapp_id ?? doc.phone, `${doc.name}, here is the site report for ${project.name}: ${url}`) ? (
+                  <a className="tn-btn" href={shareUrl(doc.whatsapp_id ?? doc.phone, `${doc.name}, here is the site report for ${project.name}: ${url}`)!} target="_blank" rel="noreferrer"><Icon name="send" />Send from my WhatsApp</a>
+                ) : null}
                 <a className="tn-btn" href={`/r/${project.report_token}`} target="_blank" rel="noreferrer"><Icon name="external" />Open report</a>
               </div>
-              {!doc?.telegram_chat_id ? <p className="tn-caption">{doc ? `${doc.name} has not linked Telegram, so copy the link and send it on WhatsApp.` : "Assign a doctor at the top of this page to send reports."}</p> : null}
+              {!doc ? <p className="tn-caption">Assign a doctor at the top of this page to send reports.</p>
+                : !whatsappOpen(doc) ? <p className="tn-caption">WhatsApp only lets Tensor message {doc.name} within 24 hours of their last message to it. Outside that, use Send from my WhatsApp: it opens your WhatsApp with the message typed in, free.</p> : null}
             </div>
             <div className="card stack-4">
               <h2 className="tn-heading">Decisions for the doctor</h2>

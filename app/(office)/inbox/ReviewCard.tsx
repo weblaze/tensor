@@ -29,8 +29,8 @@ export interface ReviewItem {
 
 const ROUTE_HELP: Record<RouteTarget, string> = {
   doctor: "Tonight's report",
-  procurement: "Telegram now",
-  head: "Telegram now",
+  procurement: "WhatsApp now",
+  head: "WhatsApp now",
 };
 
 export function ReviewCard({ item, index, headName, onDone }: { item: ReviewItem; index: number; headName: string; onDone?: (message: string) => void }) {
@@ -131,7 +131,7 @@ export function ReviewCard({ item, index, headName, onDone }: { item: ReviewItem
                   </label>
                 ))}
               </div>
-              <span className="tn-help">Procurement and {headName} get it on Telegram now. The doctor sees it in tonight&apos;s report.</span>
+              <span className="tn-help">Procurement and {headName} get it on WhatsApp now if they have written to Tensor in the last 24 hours; it is always in Tensor. The doctor sees it in the report.</span>
             </fieldset>
 
             {item.actionLabel ? (

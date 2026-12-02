@@ -1,6 +1,6 @@
 # Demo script (about 12 minutes)
 
-Before: Settings → type RESET → **Reset demo** (dates move to today; Telegram links are kept). Have three screens: laptop (office), supervisor phone linked as Supervisor 1 (`/start OM0142`), doctor phone linked as the doctor (`/start GUNJAN`). If procurement should get a message live, link a third phone as procurement (`/start ANIL01`).
+Before: run locally with `TENSOR_FIXTURE=1` (and `DEMO_MODE=1`), or use the live app. Have three screens: laptop (office), the supervisor's phone and the doctor's phone, each linked on WhatsApp from People (the link opens WhatsApp with `START CODE` typed in). On Meta's test number, both phones must be added as recipients first.
 
 ## 1. Head's screen (Today) — 2 min
 

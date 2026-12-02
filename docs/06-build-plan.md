@@ -1,5 +1,7 @@
 # Build plan for parallel agents
 
+> Telegram was replaced by the WhatsApp Cloud API on 2026-12-03; Telegram below describes the original prototype plan.
+
 Target: a working demo in 15 days on free tiers, piloted on one site.
 
 ## Ownership rules

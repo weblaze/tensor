@@ -10,7 +10,7 @@ export interface SendResult { ok: boolean; message: string }
 
 const MAX_BYTES = 8 * 1024 * 1024;
 
-/** The web version of a Telegram update: a photo and/or a line, filed and sorted the same way. */
+/** The web version of a WhatsApp update: a photo and/or a line, filed and sorted the same way. */
 export async function sendWebUpdateAction(_: SendResult | undefined, form: FormData): Promise<SendResult> {
   const viewer = await requireRole("supervisor", ...MANAGERS);
   const projectId = String(form.get("project_id") ?? "");

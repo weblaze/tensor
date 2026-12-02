@@ -208,7 +208,7 @@ export function Planner(props: {
 
       {error ? <div className="flash flash--error"><Icon name="alert" /><span>{error}</span></div> : null}
       <div className="row-between">
-        <span className="tn-caption">{missing.length ? `Fill in ${missing.map((f) => f.label).join(", ")} first.` : "The supervisor's Telegram updates go to this site once it starts."}</span>
+        <span className="tn-caption">{missing.length ? `Fill in ${missing.map((f) => f.label).join(", ")} first.` : "The supervisor's WhatsApp updates go to this site once it starts."}</span>
         <button type="button" className="tn-btn tn-btn--primary" onClick={submit} disabled={saving || loading || !name.trim() || !city.trim() || !plan || missing.length > 0}>
           <Icon name="check" />
           {saving ? "Creating" : "Create project"}

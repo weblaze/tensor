@@ -15,7 +15,7 @@ export function SendUpdate({ sites }: { sites: { id: string; label: string }[] }
     <form ref={formRef} action={action} className="card form">
       <div className="stack-2">
         <h2 className="tn-heading">Send an update</h2>
-        <p className="tn-caption">Same as sending it on Telegram: a photo and one line.</p>
+        <p className="tn-caption">Same as sending it on WhatsApp: a photo and one line.</p>
       </div>
       {sites.length > 1 ? (
         <label className="tn-field">

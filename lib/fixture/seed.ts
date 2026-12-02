@@ -16,7 +16,8 @@ export function seedTables(keep: Row[] = []): Tables {
   const kept = new Map(keep.map((p) => [p.name as string, p]));
   const person = (name: string, role: string, phone: string, code: string): Row => ({
     id: uuid(), name, role, phone,
-    telegram_chat_id: kept.get(name)?.telegram_chat_id ?? null,
+    whatsapp_id: kept.get(name)?.whatsapp_id ?? null,
+    whatsapp_last_in: kept.get(name)?.whatsapp_last_in ?? null,
     link_code: kept.get(name)?.link_code ?? code,
     current_project_id: null, is_demo: true, created_at: now,
   });
@@ -113,7 +114,7 @@ export function seedTables(keep: Row[] = []): Tables {
     updates.push({
       id: uuid(), project_id: p.id, person_id: pid(who), received_at: at(date, hhmm), kind: "photo", media_path: null, raw_text: raw, transcript: null, note, trade, zone,
       is_issue: issue, suggested_routes: suggested, suggested_action: null, ai_confidence: conf, final_routes: final, status: final ? "approved" : "pending",
-      reviewed_at: final ? new Date(Date.parse(at(date, hhmm)) + 25 * 60_000).toISOString() : null, auto_routed: false, lat: null, lng: null, telegram_message_id: null, offered_project_ids: null, ...extra,
+      reviewed_at: final ? new Date(Date.parse(at(date, hhmm)) + 25 * 60_000).toISOString() : null, auto_routed: false, lat: null, lng: null, whatsapp_message_id: null, offered_project_ids: null, ...extra,
     });
   };
   const hist: [Row, string, number, string, string, string, string, boolean, string[], string[], number][] = [

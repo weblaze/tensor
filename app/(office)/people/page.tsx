@@ -8,6 +8,8 @@ import { CopyLink } from "@/components/CopyLink";
 import { Icon } from "@/components/Icon";
 import { deletePersonAction, newLinkCodeAction, savePersonAction, testMessageAction, unlinkPersonAction } from "../actions";
 import { LoginPanel } from "./LoginPanel";
+import { whatsappNumber } from "@/lib/messaging/whatsapp";
+import { whatsappOpen } from "@/lib/notify";
 import { menu } from "@/lib/commands";
 import { MenuButton } from "@/components/Workbench";
 import { Edit } from "@/components/Edit";
@@ -24,9 +26,9 @@ const ROLE_WORD: Record<Role, string> = {
 
 const ROLE_JOB: Record<Role, string> = {
   coordinator: "Plans projects, reviews site updates, sends the doctor's report",
-  head: "Sees exceptions; gets escalations and issues on Telegram",
+  head: "Sees exceptions; gets escalations and issues on WhatsApp",
   procurement: "Gets order alerts and broken-delivery messages; marks orders",
-  supervisor: "Sends photos, notes and voice notes from site on Telegram",
+  supervisor: "Sends photos, notes and voice notes from site on WhatsApp",
   doctor: "Gets the evening site report; answers decisions",
 };
 
@@ -44,7 +46,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const projects = (prj.data ?? []) as Pick<Project, "id" | "code" | "name" | "city" | "supervisor_id" | "doctor_id">[];
   const sitesOf = (p: Person) => projects.filter((x) => (p.role === "supervisor" && x.supervisor_id === p.id) || (p.role === "doctor" && x.doctor_id === p.id));
   const ch = channel();
-  const bot = process.env.TELEGRAM_BOT_USERNAME?.replace(/^@/, "");
+  const number = whatsappNumber();
   const editing = people.find((p) => p.id === edit);
   const editingSites = editing ? sitesOf(editing).map((x) => x.id) : [];
   const editingLink = editing ? ch.linkUrl(editing.link_code) : null;
@@ -63,11 +65,11 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         <summary>How to add someone</summary>
         <ol className="stack-2" style={{ margin: "8px 0 0", paddingLeft: 20 }}>
           <li><span className="tn-body-strong">Add them here</span> with their role. For a supervisor or doctor, tick their sites: that makes them the site&apos;s supervisor or doctor.</li>
-          <li><span className="tn-body-strong">Send them their Telegram link</span> (on WhatsApp or SMS). Tapping it opens {bot ? `@${bot}` : "the bot"} and connects their phone in one tap. If the link doesn&apos;t open, they can send <span className="tn-data">/start</span> and their code to the bot. Each code works once.</li>
+          <li><span className="tn-body-strong">Send them their WhatsApp link</span> (by SMS, or forward it on WhatsApp). Tapping it opens a chat with Tensor{number ? ` (+${number})` : ""} with <span className="tn-data">START</span> and their code typed in; they just press send. Each code works once.</li>
           <li><span className="tn-body-strong">Optional: give them a web login</span> if they want to use Tensor in a browser too. Supervisors and doctors don&apos;t need one.</li>
         </ol>
         <p className="tn-caption" style={{ marginTop: 8 }}>
-          Without Telegram connected, a person can still be assigned and shown everywhere, but Tensor can&apos;t message them or take updates from them; their messages are listed under Settings → Messages as “Not sent”.
+          WhatsApp lets Tensor write to someone only within 24 hours of their last message to it (more needs paid message templates). Supervisors and doctors message Tensor anyway, so they are covered. Anything Tensor could not send is listed under Settings → Messages as “Not sent”.
         </p>
       </details>
 
@@ -90,15 +92,15 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                       { label: "Rename", icon: "text", edit: "name" },
                       p.phone ? { label: `Call ${p.phone}`, icon: "phone", href: `tel:${p.phone.replace(/\s/g, "")}` } : { label: "Add a phone number", icon: "phone", edit: "phone" },
                       { sep: true },
-                      p.telegram_chat_id ? { label: "Send a test message", icon: "send", command: { type: "person.test", id: p.id } } : null,
-                      !p.telegram_chat_id && ch.linkUrl(p.link_code) ? { label: "Copy their Telegram link", icon: "copy", copy: ch.linkUrl(p.link_code)! } : null,
-                      !p.telegram_chat_id ? { label: "Copy their code", icon: "copy", copy: `/start ${p.link_code}` } : null,
-                      p.telegram_chat_id ? { label: "Disconnect Telegram", icon: "x", danger: true, confirm: true, command: { type: "person.unlink", id: p.id } } : null,
+                      p.whatsapp_id ? { label: "Send a test message", icon: "send", command: { type: "person.test", id: p.id }, disabled: !whatsappOpen(p) } : null,
+                      !p.whatsapp_id && ch.linkUrl(p.link_code) ? { label: "Copy their WhatsApp link", icon: "copy", copy: ch.linkUrl(p.link_code)! } : null,
+                      !p.whatsapp_id ? { label: "Copy their code", icon: "copy", copy: `START ${p.link_code}` } : null,
+                      p.whatsapp_id ? { label: "Disconnect WhatsApp", icon: "x", danger: true, confirm: true, command: { type: "person.unlink", id: p.id } } : null,
                     ])}>
                       <div className="rowi__main">
                         <span className="rowi__title"><Edit value={p.name} cmd={{ type: "person.patch", id: p.id, patch: {} }} field="name" label="Name" /></span>
                         <span className="rowi__meta">
-                          {p.telegram_chat_id ? <StatusTag icon="send">On Telegram</StatusTag> : <StatusTag tone="attention" icon="phone">Telegram not connected</StatusTag>}
+                          {p.whatsapp_id ? <StatusTag icon="send">On WhatsApp</StatusTag> : <StatusTag tone="attention" icon="phone">WhatsApp not connected</StatusTag>}
                           {!p.phone ? <span>· <Edit value="" cmd={{ type: "person.patch", id: p.id, patch: {} }} field="phone" placeholder="add phone" label="Phone" /></span> : null}
                           {p.pass_hash ? <span>· web login <span className="tn-data">{p.username}</span></span> : null}
                           {role === "supervisor" || role === "doctor" ? (
@@ -108,7 +110,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                       </div>
                       <div className="rowi__side">
                         {p.phone ? <a className="tn-btn tn-btn--quiet" href={`tel:${p.phone.replace(/\s/g, "")}`}><Icon name="phone" />Call</a> : null}
-                        <a className="tn-btn" href={`/people?edit=${p.id}`}>{p.telegram_chat_id ? "Edit" : "Edit · link"}</a>
+                        <a className="tn-btn" href={`/people?edit=${p.id}`}>{p.whatsapp_id ? "Edit" : "Edit · link"}</a>
                         <MenuButton label={`Actions for ${p.name}`} />
                       </div>
                     </div>
@@ -138,7 +140,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
               <label className="tn-field">
                 <span className="tn-label">Phone (optional)</span>
                 <input className="tn-input" name="phone" inputMode="tel" defaultValue={editing?.phone ?? ""} placeholder="+91 98100 00000" />
-                <span className="tn-help">Only for the Call button. Messages go by Telegram.</span>
+                <span className="tn-help">For the Call button and for sending the report from your own WhatsApp. Tensor messages go to the number they connect with.</span>
               </label>
               {projects.length ? (
                 <fieldset className="stack-2" style={{ border: 0, padding: 0, margin: 0 }}>
@@ -161,20 +163,24 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
 
           {editing ? (
             <div className="card stack-4">
-              <h3 className="tn-heading">Telegram</h3>
-              {editing.telegram_chat_id ? (
+              <h3 className="tn-heading">WhatsApp</h3>
+              {editing.whatsapp_id ? (
                 <>
-                  <p className="tn-muted">Connected. {editing.name} gets messages and can send updates.</p>
+                  <p className="tn-muted">
+                    Connected as <span className="tn-data">+{editing.whatsapp_id}</span>.{" "}
+                    {editing.whatsapp_last_in ? `Last message to Tensor ${fmtWhen(editing.whatsapp_last_in)}. ` : ""}
+                    {whatsappOpen(editing) ? "Tensor can message them until 24 hours after that." : "Tensor can reply again once they next send a message."}
+                  </p>
                   <div className="tn-row">
-                    <form action={testMessageAction}><input type="hidden" name="id" value={editing.id} /><button className="tn-btn"><Icon name="send" />Send a test</button></form>
+                    {whatsappOpen(editing) ? <form action={testMessageAction}><input type="hidden" name="id" value={editing.id} /><button className="tn-btn"><Icon name="send" />Send a test</button></form> : null}
                     <form action={unlinkPersonAction}><input type="hidden" name="id" value={editing.id} /><button className="tn-btn tn-btn--quiet">Disconnect</button></form>
                   </div>
                 </>
               ) : (
                 <>
-                  <p className="tn-muted">Send {editing.name} this link. Tapping it connects their Telegram.</p>
-                  {editingLink ? <CopyLink value={editingLink} label={`Telegram link for ${editing.name}`} /> : <p className="tn-caption">The Telegram bot is not set up on the server.</p>}
-                  <p className="tn-caption">Or they send <span className="tn-data">/start {editing.link_code}</span> to {bot ? `@${bot}` : "the bot"}.</p>
+                  <p className="tn-muted">Send {editing.name} this link. Tapping it opens WhatsApp with their code typed in; they press send and are connected.</p>
+                  {editingLink ? <CopyLink value={editingLink} label={`WhatsApp link for ${editing.name}`} /> : <p className="tn-caption">WhatsApp is not set up on the server yet.</p>}
+                  <p className="tn-caption">Or they send <span className="tn-data">START {editing.link_code}</span> to {number ? `+${number}` : "Tensor's WhatsApp number"}.</p>
                   <form action={newLinkCodeAction}><input type="hidden" name="id" value={editing.id} /><button className="tn-btn tn-btn--quiet"><Icon name="refresh" />Make a new link</button></form>
                 </>
               )}
@@ -190,7 +196,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                 username={editing.username ?? null}
                 hasLogin={!!editing.pass_hash}
                 lastLogin={editing.last_login_at ? fmtWhen(editing.last_login_at) : null}
-                linked={!!editing.telegram_chat_id}
+                linked={whatsappOpen(editing)}
               />
               <form action={deletePersonAction} className="tn-row" style={{ borderTop: "1px solid var(--line)", paddingTop: 12, marginTop: 16 }}>
                 <input type="hidden" name="id" value={editing.id} />

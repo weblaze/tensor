@@ -1,17 +1,16 @@
-// Messaging contract. Telegram is the prototype channel; WhatsApp Cloud API replaces it later
-// by implementing the same interface. Features never call Telegram directly.
-import { telegram } from "./telegram";
+// Messaging contract. Features never call WhatsApp directly, so another provider can replace it.
+import { whatsapp } from "./whatsapp";
 
 export interface Button {
   text: string;
-  /** Opaque payload returned in the callback (≤ 64 bytes). */
+  /** Opaque payload returned when the button is tapped (≤ 200 characters). */
   data?: string;
   url?: string;
 }
 
 export interface SendResult {
   ok: boolean;
-  messageId?: number;
+  messageId?: string;
   error?: string;
 }
 
@@ -22,18 +21,18 @@ export interface DownloadedFile {
 }
 
 export interface Channel {
-  name: string;
+  name: "whatsapp";
   /** False when credentials are missing; sends then become logged no-ops. */
   configured(): boolean;
-  sendText(chatId: number, text: string, buttons?: Button[][]): Promise<SendResult>;
-  sendPhoto(chatId: number, photoUrl: string, caption?: string): Promise<SendResult>;
-  answerCallback(callbackId: string, text?: string): Promise<void>;
-  editButtons(chatId: number, messageId: number, buttons: Button[][] | null): Promise<void>;
-  downloadFile(fileId: string): Promise<DownloadedFile>;
-  /** Deep link a person opens to link their chat, e.g. t.me/bot?start=CODE. */
+  sendText(to: string, text: string, buttons?: Button[][]): Promise<SendResult>;
+  sendPhoto(to: string, photoUrl: string, caption?: string): Promise<SendResult>;
+  downloadFile(mediaId: string): Promise<DownloadedFile>;
+  /** Link a person opens to connect their phone, e.g. wa.me/number?text=START CODE. */
   linkUrl(code: string): string | null;
 }
 
+export { whatsapp };
+
 export function channel(): Channel {
-  return telegram;
+  return whatsapp;
 }

@@ -13,7 +13,7 @@ try {
 }
 
 const inlined = readFileSync(".open-next/cloudflare/next-env.mjs", "utf8");
-if (/SUPABASE_SECRET_KEY|TELEGRAM_BOT_TOKEN|OFFICE_PIN|CRON_SECRET|SESSION_SECRET/.test(inlined)) {
+if (/SUPABASE_SECRET_KEY|WHATSAPP_TOKEN|WHATSAPP_APP_SECRET|OFFICE_PIN|CRON_SECRET|SESSION_SECRET/.test(inlined)) {
   console.error("Refusing: secrets were inlined into the worker bundle.");
   process.exit(1);
 }

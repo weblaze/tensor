@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "./db";
-import { channel, type Button } from "./messaging";
+import { whatsapp, type Button } from "./messaging";
 import type { Person, Role } from "./types";
 
 export interface NotifyResult {
@@ -8,25 +8,41 @@ export interface NotifyResult {
   error?: string;
 }
 
-/** Send a message to a person and log it. Unlinked people are logged as skipped, so the office can see what would have gone out. */
+type Reachable = Pick<Person, "id" | "name"> & Partial<Pick<Person, "whatsapp_id" | "whatsapp_last_in">>;
+
+/** WhatsApp lets Tensor write freely for 24 hours after the person's last message; keep a margin. */
+const WINDOW_MS = 23.5 * 3_600_000;
+
+export function whatsappOpen(p: Partial<Pick<Person, "whatsapp_id" | "whatsapp_last_in">>): boolean {
+  return !!p.whatsapp_id && !!p.whatsapp_last_in && Date.now() - Date.parse(p.whatsapp_last_in) < WINDOW_MS;
+}
+
+/** Why a message can't go out right now, or null when it can. */
+export function unreachable(p: Reachable): string | null {
+  if (!whatsapp.configured()) return "WhatsApp is not set up on the server yet";
+  if (!p.whatsapp_id) return `${p.name} has not connected WhatsApp`;
+  if (!whatsappOpen(p)) return `${p.name} has not messaged Tensor in the last 24 hours; WhatsApp only allows replies within that window`;
+  return null;
+}
+
+/** Send a message to a person and log it. Unreachable people are logged as skipped, so the office can see what would have gone out. */
 export async function notifyPerson(
-  person: Pick<Person, "id" | "name" | "telegram_chat_id">,
+  person: Reachable,
   kind: string,
   body: string,
   opts: { projectId?: string | null; buttons?: Button[][]; photoUrl?: string | null } = {},
 ): Promise<NotifyResult> {
-  const ch = channel();
+  const reason = unreachable(person);
   let result: NotifyResult;
-  if (!person.telegram_chat_id) {
-    result = { status: "skipped", error: `${person.name} has not linked Telegram` };
-  } else if (!ch.configured()) {
-    result = { status: "skipped", error: "Telegram bot is not configured" };
+  if (reason) {
+    result = { status: "skipped", error: reason };
   } else {
+    const to = person.whatsapp_id!;
     const sent = opts.photoUrl
-      ? await ch.sendPhoto(person.telegram_chat_id, opts.photoUrl, body.slice(0, 1000))
-      : await ch.sendText(person.telegram_chat_id, body, opts.buttons);
+      ? await whatsapp.sendPhoto(to, opts.photoUrl, body.slice(0, 1000))
+      : await whatsapp.sendText(to, body, opts.buttons);
     // A photo can fail (e.g. expired URL); fall back to text so the message still lands.
-    const final = !sent.ok && opts.photoUrl ? await ch.sendText(person.telegram_chat_id, body, opts.buttons) : sent;
+    const final = !sent.ok && opts.photoUrl ? await whatsapp.sendText(to, body, opts.buttons) : sent;
     result = final.ok ? { status: "sent" } : { status: "failed", error: final.error };
   }
   await db().from("notifications").insert({
@@ -34,7 +50,7 @@ export async function notifyPerson(
     project_id: opts.projectId ?? null,
     kind,
     body,
-    channel: ch.name,
+    channel: "whatsapp",
     status: result.status,
     error: result.error ?? null,
   });

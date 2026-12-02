@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { readSessionValue, SESSION_COOKIE } from "@/lib/session";
 
 // Everything needs a signed-in person (or the office login) except login, the doctor report, and the machine endpoints (which check their own secrets).
-const PUBLIC = [/^\/login/, /^\/r\//, /^\/api\/telegram/, /^\/api\/cron/, /^\/api\/health/];
+const PUBLIC = [/^\/login/, /^\/r\//, /^\/api\/whatsapp/, /^\/api\/cron/, /^\/api\/health/];
 
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;

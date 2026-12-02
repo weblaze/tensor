@@ -7,7 +7,7 @@ import { runCommand, searchIndex } from "@/app/(office)/commands";
 import type { Command, CommandResult, MenuItem, MenuSpec, SearchItem } from "@/lib/commands";
 import { Icon } from "./Icon";
 
-interface Toast { id: number; tone: "ok" | "error"; message: string; undo?: Command; follow?: CommandResult["follow"] }
+interface Toast { id: number; tone: "ok" | "error"; message: string; undo?: Command; follow?: CommandResult["follow"]; link?: CommandResult["link"] }
 interface OpenMenu { spec: MenuSpec; x: number; y: number; row: Element | null }
 
 interface Bench {
@@ -64,7 +64,7 @@ export function Workbench({ children, manage }: { children: React.ReactNode; man
     if (!res.ok) setToast({ id: ++seq.current, tone: "error", message: res.message ?? "That didn't work" });
     else {
       lastUndo.current = res.undo ?? null;
-      if (!opts.quiet || res.undo || res.follow) setToast({ id: ++seq.current, tone: "ok", message: res.message ?? "Saved", undo: res.undo, follow: res.follow });
+      if (!opts.quiet || res.undo || res.follow || res.link) setToast({ id: ++seq.current, tone: "ok", message: res.message ?? "Saved", undo: res.undo, follow: res.follow, link: res.link });
     }
     start(() => { if (res.ok && res.href) router.push(res.href); else router.refresh(); });
     return res;
@@ -75,7 +75,7 @@ export function Workbench({ children, manage }: { children: React.ReactNode; man
   // Toasts fade after a while; errors and ones with an undo stay longer.
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast((x) => (x?.id === toast.id ? null : x)), toast.undo || toast.follow || toast.tone === "error" ? 9000 : 4000);
+    const t = setTimeout(() => setToast((x) => (x?.id === toast.id ? null : x)), toast.link ? 20000 : toast.undo || toast.follow || toast.tone === "error" ? 9000 : 4000);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -145,6 +145,7 @@ export function Workbench({ children, manage }: { children: React.ReactNode; man
           <div key={toast.id} className={`toast${toast.tone === "error" ? " toast--error" : ""}`} role={toast.tone === "error" ? "alert" : "status"}>
             <Icon name={toast.tone === "error" ? "alert" : "check"} />
             <span className="toast__msg">{toast.message}</span>
+            {toast.link ? <a className="toast__btn" href={toast.link.href} target="_blank" rel="noreferrer" onClick={() => setToast(null)}>{toast.link.label}</a> : null}
             {toast.follow ? <button className="toast__btn" onClick={() => { const f = toast.follow!; setToast(null); void run(f.command); }}>{toast.follow.label}</button> : null}
             {toast.undo ? <button className="toast__btn" onClick={() => { const u = toast.undo!; setToast(null); lastUndo.current = null; void run(u); }}>Undo</button> : null}
             <button className="toast__close" aria-label="Dismiss" onClick={() => setToast(null)}><Icon name="x" size="sm" /></button>

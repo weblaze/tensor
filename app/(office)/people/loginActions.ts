@@ -43,7 +43,7 @@ export async function setLoginAction(_: LoginResult | undefined, form: FormData)
   if (form.get("send") === "on") {
     const app = (process.env.APP_URL || "").replace(/\/$/, "");
     const r = await notifyPerson(person, "login", `${person.name}, your Tensor login:\nUsername: ${username}\nPassphrase: ${passphrase}\n${app ? `${app}/login\n` : ""}Keep this to yourself. Delete this message once you have signed in.`);
-    sent = r.status === "sent" ? " Sent to their Telegram." : ` Not sent: ${r.error ?? "Telegram failed"}.`;
+    sent = r.status === "sent" ? " Sent to their WhatsApp." : ` Not sent: ${r.error ?? "WhatsApp failed"}.`;
   }
   revalidatePath("/people");
   return { ok: true, username, passphrase, message: `${person.name} can now sign in.${sent} Older sign-ins were ended.` };
@@ -54,7 +54,7 @@ export async function removeLoginAction(_: LoginResult | undefined, form: FormDa
   const id = String(form.get("id") ?? "");
   await db().from("people").update({ pass_hash: null, pass_set_at: new Date().toISOString() }).eq("id", id);
   revalidatePath("/people");
-  return { ok: true, message: "Login removed. They are signed out and can still use Telegram." };
+  return { ok: true, message: "Login removed. They are signed out and can still use WhatsApp." };
 }
 
 /** Anyone signed in as themselves can change their own passphrase. */

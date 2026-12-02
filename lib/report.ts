@@ -3,6 +3,7 @@ import { db, signedUrls } from "./db";
 import { addDays, fmtDate, isValidDate, today } from "./dates";
 import { progressOf, type Progress } from "./insights";
 import { notifyPerson } from "./notify";
+import { shareUrl } from "./messaging/whatsapp";
 import type { Decision, Person, Project, Task, Update } from "./types";
 
 export interface ReportEntry {
@@ -104,8 +105,11 @@ export function reportUrl(project: Pick<Project, "report_token">): string {
   return `${base}/r/${project.report_token}`;
 }
 
-/** Send tonight's report link to the doctor (Telegram if linked, otherwise logged for the coordinator to copy). */
-export async function sendReport(projectId: string, opts: { force?: boolean } = {}): Promise<{ status: string; count: number; url: string }> {
+/**
+ * Send the report link to the doctor on WhatsApp. WhatsApp only allows it within 24 hours of the doctor's
+ * last message; otherwise `share` opens the office's own WhatsApp with the message typed, which is free.
+ */
+export async function sendReport(projectId: string, opts: { force?: boolean } = {}): Promise<{ status: string; count: number; url: string; share?: string | null }> {
   const sb = db();
   const { data: p } = await sb.from("projects").select("*").eq("id", projectId).single();
   const project = p as Project;
@@ -135,6 +139,6 @@ export async function sendReport(projectId: string, opts: { force?: boolean } = 
     projectId,
     buttons: url.startsWith("https://") ? [[{ text: "Open report", url }]] : undefined,
   });
-  await sb.from("projects").update({ last_report_sent_on: date }).eq("id", projectId);
-  return { status: res.status, count: n, url };
+  if (res.status === "sent") await sb.from("projects").update({ last_report_sent_on: date }).eq("id", projectId);
+  return { status: res.status, count: n, url, share: res.status === "sent" ? null : shareUrl(doctor.whatsapp_id ?? doctor.phone, body) };
 }

@@ -53,7 +53,7 @@ export async function approveUpdateAction(form: FormData): Promise<ReviewResult>
       "Approved",
       res.action ? res.action : null,
       res.notified.filter((n) => n.sent).length ? `sent to ${res.notified.filter((n) => n.sent).map((n) => WHO[n.target]).join(" and ")}` : null,
-      res.notified.filter((n) => !n.sent).length ? `${res.notified.filter((n) => !n.sent).map((n) => WHO[n.target]).join(" and ")} not on Telegram yet, logged in Settings` : null,
+      res.notified.filter((n) => !n.sent).length ? `${res.notified.filter((n) => !n.sent).map((n) => WHO[n.target]).join(" and ")} not reachable on WhatsApp right now, logged in Settings` : null,
       routes.includes("doctor") ? "in tonight's doctor report" : null,
     ].filter(Boolean);
     return { ok: true, message: parts.join(" · ") };
@@ -97,12 +97,12 @@ export async function addDecisionAction(form: FormData) {
   const { data } = await db().from("projects").select("*, doctor:people!projects_doctor_id_fkey(*)").eq("id", projectId).single();
   const proj = data as Project & { doctor: Person | null };
   let note = "Question added to the doctor's report";
-  if (proj.doctor?.telegram_chat_id) {
+  if (proj.doctor) {
     const r = await notifyPerson(proj.doctor, "decision", `${proj.doctor.name}, the team needs your decision for ${proj.name}:\n${question}`, {
       projectId,
       buttons: [[{ text: "Approve", data: `dec:${d.id}:approved` }, { text: "Request change", data: `dec:${d.id}:change` }]],
     });
-    if (r.status === "sent") note = "Question sent to the doctor on Telegram";
+    if (r.status === "sent") note = "Question sent to the doctor on WhatsApp";
   }
   refreshAll();
   redirect(withMsg(back(form, `/projects/${projectId}`), note));
@@ -191,14 +191,14 @@ export async function savePersonAction(form: FormData) {
     await sb.from("people").update({ current_project_id: role === "supervisor" && sites.length === 1 ? sites[0] : null }).eq("id", saved.id);
   }
   refreshAll();
-  redirect(withMsg(`/people?edit=${saved.id}`, id ? `${name} saved` : `${name} added. Send them their Telegram link below.`));
+  redirect(withMsg(`/people?edit=${saved.id}`, id ? `${name} saved` : `${name} added. Send them their WhatsApp link below.`));
 }
 
 export async function unlinkPersonAction(form: FormData) {
   await requireOffice();
-  await db().from("people").update({ telegram_chat_id: null }).eq("id", str(form, "id"));
+  await db().from("people").update({ whatsapp_id: null, whatsapp_last_in: null }).eq("id", str(form, "id"));
   refreshAll();
-  redirect(withMsg(`/people?edit=${str(form, "id")}`, "Telegram disconnected"));
+  redirect(withMsg(`/people?edit=${str(form, "id")}`, "WhatsApp disconnected"));
 }
 
 export async function newLinkCodeAction(form: FormData) {
@@ -244,7 +244,7 @@ export async function resetDemoAction(form: FormData) {
   if (str(form, "confirm") !== "RESET") redirect(withMsg("/settings", "Type RESET to confirm"));
   must(await db().rpc("reseed_demo"), "reset demo");
   refreshAll();
-  redirect(withMsg("/settings", "Demo data reset. Telegram links were kept."));
+  redirect(withMsg("/settings", "Demo data reset. WhatsApp links were kept."));
 }
 
 export async function deletePersonAction(form: FormData) {
@@ -255,6 +255,6 @@ export async function deletePersonAction(form: FormData) {
   const { error } = await db().from("people").delete().eq("id", id);
   refreshAll();
   redirect(withMsg("/people", error
-    ? `${p?.name ?? "This person"} has updates or projects on record, so they can't be removed. Unlink their Telegram instead.`
+    ? `${p?.name ?? "This person"} has updates or projects on record, so they can't be removed. Disconnect their WhatsApp instead.`
     : `${p?.name ?? "Person"} removed`));
 }

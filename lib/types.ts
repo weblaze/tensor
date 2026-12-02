@@ -21,7 +21,10 @@ export interface Person {
   name: string;
   role: Role;
   phone: string | null;
-  telegram_chat_id: number | null;
+  /** WhatsApp number (wa_id, digits with country code) once they have messaged Tensor. */
+  whatsapp_id: string | null;
+  /** Last message from them on WhatsApp; Tensor may reply for 24 hours after it. */
+  whatsapp_last_in?: string | null;
   link_code: string;
   current_project_id: string | null;
   is_demo: boolean;
@@ -153,7 +156,7 @@ export interface Update {
   auto_routed: boolean;
   lat: number | null;
   lng: number | null;
-  telegram_message_id: number | null;
+  whatsapp_message_id?: string | null;
   offered_project_ids: string[] | null;
 }
 

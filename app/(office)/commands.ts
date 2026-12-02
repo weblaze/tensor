@@ -438,11 +438,11 @@ async function execute(c: Command): Promise<Done> {
 
     case "project.report": {
       const r = await sendReport(String(c.id), { force: true });
-      return {
-        message: r.status === "sent" ? `Report sent to the doctor on Telegram (${plural(r.count, "update")})`
-          : r.status === "no_doctor" ? "No doctor on this project yet"
-          : "Doctor is not on Telegram yet. Copy the report link and send it.",
-      };
+      if (r.status === "sent") return { message: `Report sent to the doctor on WhatsApp (${plural(r.count, "update")})` };
+      if (r.status === "no_doctor") throw new Error("Assign a doctor to this project first");
+      return r.share
+        ? { message: "WhatsApp only lets Tensor message the doctor within 24 hours of their last message. Send it from your WhatsApp instead.", link: { label: "Open WhatsApp", href: r.share } }
+        : { message: "The doctor has no WhatsApp number saved. Copy the report link and send it." };
     }
 
     case "update.reopen": {
@@ -468,8 +468,8 @@ async function execute(c: Command): Promise<Done> {
 
     case "person.unlink": {
       const p = await one<Person>("people", c.id);
-      must(await sb.from("people").update({ telegram_chat_id: null }).eq("id", p.id), "disconnect");
-      return { message: `Telegram disconnected for ${p.name}` };
+      must(await sb.from("people").update({ whatsapp_id: null, whatsapp_last_in: null }).eq("id", p.id), "disconnect");
+      return { message: `WhatsApp disconnected for ${p.name}` };
     }
 
     case "template.patch": {
