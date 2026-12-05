@@ -106,7 +106,7 @@ export function Edit({
       type="button"
       className={`edit${saving !== null ? " edit--saving" : ""}${shown ? "" : " edit--empty"}${className ? ` ${className}` : ""}`}
       data-edit={field}
-      aria-label={`${label}: ${shown || "not set"}. Click to change`}
+      aria-label={`${label}: ${(shown && text) || "not set"}. Click to change`}
       title="Click to change"
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); setDraft(current); setEditing(true); }}
     >
