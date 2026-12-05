@@ -2,7 +2,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, hasDb } from "@/lib/db";
-import { makeSessionValue, OFFICE_SUBJECT, safeEqual, SESSION_COOKIE, USERNAME, verifyPassphrase } from "@/lib/session";
+import { hashPassphrase, makeSessionValue, needsRehash, OFFICE_SUBJECT, safeEqual, SESSION_COOKIE, USERNAME, verifyPassphrase } from "@/lib/session";
 
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_PER_IP = 5;
@@ -53,7 +53,9 @@ export async function login(_: { error?: string; username?: string } | undefined
     const { data } = await db().from("people").select("id, pass_hash").eq("username", username).maybeSingle();
     if (data?.pass_hash && (await verifyPassphrase(pin, data.pass_hash as string))) {
       subject = data.id as string;
-      await db().from("people").update({ last_login_at: new Date().toISOString() }).eq("id", subject);
+      // Older hashes are upgraded on the way in (pass_set_at stays, so no one is signed out).
+      const upgrade = needsRehash(data.pass_hash as string) ? { pass_hash: await hashPassphrase(pin) } : {};
+      await db().from("people").update({ last_login_at: new Date().toISOString(), ...upgrade }).eq("id", subject);
     }
   }
 
