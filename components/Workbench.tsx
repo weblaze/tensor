@@ -60,7 +60,7 @@ export function Workbench({ children, manage }: { children: React.ReactNode; man
 
   const run = useCallback(async (c: Command, opts: { quiet?: boolean } = {}) => {
     let res: CommandResult;
-    try { res = await runCommand(c); } catch { res = { ok: false, message: "Could not reach Tensor. Check the connection and try again." }; }
+    try { res = await runCommand(c); } catch { res = { ok: false, message: "Could not reach VeriHO. Check the connection and try again." }; }
     if (!res.ok) setToast({ id: ++seq.current, tone: "error", message: res.message ?? "That didn't work" });
     else {
       lastUndo.current = res.undo ?? null;
@@ -91,7 +91,7 @@ export function Workbench({ children, manage }: { children: React.ReactNode; man
       const selected = window.getSelection()?.toString().trim() ?? "";
       if (selected) {
         items.push({ label: "Copy", icon: "copy", copy: selected, hint: "Ctrl C" });
-        if (manage) items.push({ label: `Search for “${selected.slice(0, 24)}${selected.length > 24 ? "…" : ""}”`, icon: "search", run: () => { setSearch(true); queueMicrotask(() => window.dispatchEvent(new CustomEvent("tensor:search", { detail: selected }))); } });
+        if (manage) items.push({ label: `Search for “${selected.slice(0, 24)}${selected.length > 24 ? "…" : ""}”`, icon: "search", run: () => { setSearch(true); queueMicrotask(() => window.dispatchEvent(new CustomEvent("veriho:search", { detail: selected }))); } });
         items.push({ sep: true });
       }
       if (spec) items.push(...spec.items, { sep: true });
@@ -109,7 +109,7 @@ export function Workbench({ children, manage }: { children: React.ReactNode; man
         { label: "Reload", icon: "refresh", run: () => router.refresh() },
         { label: "Copy link to this page", icon: "copy", copy: window.location.href },
       );
-      if (manage) items.push({ label: "Search Tensor", icon: "search", run: () => setSearch(true), hint: "Ctrl K" });
+      if (manage) items.push({ label: "Search VeriHO", icon: "search", run: () => setSearch(true), hint: "Ctrl K" });
       items.push({ label: "Keyboard shortcuts", icon: "text", run: () => setHelp(true), hint: "?" });
       e.preventDefault();
       setOpen({ spec: { title: spec?.title ?? "", items }, x: e.clientX, y: e.clientY, row });
@@ -345,8 +345,8 @@ function Search({ onClose }: { onClose: () => void }) {
     input.current?.focus();
     searchIndex().then(setIndex, () => setIndex([]));
     const fill = (e: Event) => setQ(String((e as CustomEvent).detail ?? ""));
-    window.addEventListener("tensor:search", fill);
-    return () => window.removeEventListener("tensor:search", fill);
+    window.addEventListener("veriho:search", fill);
+    return () => window.removeEventListener("veriho:search", fill);
   }, []);
 
   const results = useMemo(() => {
@@ -366,7 +366,7 @@ function Search({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="overlay" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="palette" role="dialog" aria-label="Search Tensor">
+      <div className="palette" role="dialog" aria-label="Search VeriHO">
         <div className="palette__bar">
           <Icon name="search" />
           <input

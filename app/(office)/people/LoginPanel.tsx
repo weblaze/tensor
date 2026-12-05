@@ -46,7 +46,7 @@ export function LoginPanel(props: {
         <label className="tn-field">
           <span className="tn-label">Passphrase</span>
           <input className="tn-input" name="passphrase" type="text" autoComplete="off" placeholder="Leave empty to make one" />
-          <span className="tn-help">Tensor makes a four-word passphrase if you leave this empty. At least 12 characters if you type one.</span>
+          <span className="tn-help">VeriHO makes a four-word passphrase if you leave this empty. At least 12 characters if you type one.</span>
         </label>
         {props.linked ? (
           <label className="check"><input type="checkbox" name="send" defaultChecked /><span>Send it to their WhatsApp</span></label>

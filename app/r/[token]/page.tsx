@@ -46,7 +46,7 @@ export default async function ReportPage({ params, searchParams }: {
       <div className="report__brand">
         <span className="brand" style={{ fontSize: 16 }}>
           <Mark size={20} />
-          <span>Tensor</span>
+          <span>VeriHO</span>
         </span>
         <span className="tn-row">
           <span className="tn-caption">Design Matrix · {r.project.code}</span>

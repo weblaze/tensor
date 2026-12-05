@@ -24,7 +24,7 @@ function Account({ viewer }: { viewer: Viewer }) {
     return (
       <section className="card stack-4">
         <h2 className="tn-heading">Shared office login</h2>
-        <p className="tn-muted">You are signed in with the shared office passphrase. Give each person their own login from People, so Tensor knows who approved what.</p>
+        <p className="tn-muted">You are signed in with the shared office passphrase. Give each person their own login from People, so VeriHO knows who approved what.</p>
         <div><Link href="/people" className="tn-btn"><Icon name="users" />People</Link></div>
       </section>
     );
@@ -36,7 +36,7 @@ function Account({ viewer }: { viewer: Viewer }) {
       <dl className="kv">
         <dt>Name</dt><dd>{p.name}</dd>
         <dt>Username</dt><dd className="tn-data">{p.username}</dd>
-        <dt>WhatsApp</dt><dd>{p.whatsapp_id ? <>Connected as <span className="tn-data">+{p.whatsapp_id}</span></> : <>Not connected · send <span className="tn-data">START {p.link_code}</span> to Tensor&apos;s number</>}</dd>
+        <dt>WhatsApp</dt><dd>{p.whatsapp_id ? <>Connected as <span className="tn-data">+{p.whatsapp_id}</span></> : <>Not connected · send <span className="tn-data">START {p.link_code}</span> to VeriHO&apos;s number</>}</dd>
       </dl>
       {!p.whatsapp_id && link ? <CopyLink value={link} label="WhatsApp link" /> : null}
       <ChangePassphrase />
@@ -148,7 +148,7 @@ async function SupervisorView({ viewer }: { viewer: Viewer }) {
               <h2 className="tn-heading">{autopilot.enabled ? "On" : "Off"}</h2>
               <p className="tn-muted">
                 {autopilot.enabled
-                  ? `Updates Tensor is at least ${Math.round(autopilot.min_confidence * 100)}% sure about go out without waiting for the office.`
+                  ? `Updates VeriHO is at least ${Math.round(autopilot.min_confidence * 100)}% sure about go out without waiting for the office.`
                   : "The office checks every update before it goes to anyone."}
               </p>
             </div>
@@ -158,7 +158,7 @@ async function SupervisorView({ viewer }: { viewer: Viewer }) {
               <dt>Sorted right</dt><dd className="tn-data">{reviewed.length ? `${Math.round((unchanged / reviewed.length) * 100)}%` : "—"}</dd>
               <dt>By autopilot</dt><dd className="tn-data">{auto}</dd>
             </dl>
-            <p className="tn-caption">“Sorted right” is how often the office kept Tensor's suggestion for your updates unchanged.</p>
+            <p className="tn-caption">“Sorted right” is how often the office kept VeriHO's suggestion for your updates unchanged.</p>
           </section>
         </aside>
       </div>

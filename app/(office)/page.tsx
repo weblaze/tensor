@@ -88,7 +88,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       {msg ? <Flash>{msg}</Flash> : null}
       {tplCount === 0 ? (
         <div className="card stack-4" style={{ marginBottom: 24, borderColor: "var(--scrub)" }}>
-          <span className="tn-stamp">Welcome to Tensor</span>
+          <span className="tn-stamp">Welcome to VeriHO</span>
           <h2 className="tn-heading">First, set up how your office works</h2>
           <p className="tn-muted">A short guided setup: your phases, the words you use for a task&apos;s status, trades, project contacts, and the tasks and materials you usually need. Then plan your first project.</p>
           <div><Link href="/settings/templates/new?tutorial=1" className="tn-btn tn-btn--primary"><Icon name="bolt" />Start setup</Link></div>

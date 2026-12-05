@@ -94,7 +94,7 @@ export function ReviewCard({ item, index, headName, onDone }: { item: ReviewItem
             {item.isIssue ? <span className="tn-tag tn-tag--overdue"><Icon name="alert" size="sm" />Issue</span> : null}
           </div>
           {item.confidence !== null ? (
-            <span className="tn-caption" title="How sure Tensor is that you will accept this unchanged">
+            <span className="tn-caption" title="How sure VeriHO is that you will accept this unchanged">
               Sure <span className="tn-data">{Math.round(item.confidence * 100)}%</span>
             </span>
           ) : null}
@@ -131,7 +131,7 @@ export function ReviewCard({ item, index, headName, onDone }: { item: ReviewItem
                   </label>
                 ))}
               </div>
-              <span className="tn-help">Procurement and {headName} get it on WhatsApp now if they have written to Tensor in the last 24 hours; it is always in Tensor. The doctor sees it in the report.</span>
+              <span className="tn-help">Procurement and {headName} get it on WhatsApp now if they have written to VeriHO in the last 24 hours; it is always in VeriHO. The doctor sees it in the report.</span>
             </fieldset>
 
             {item.actionLabel ? (

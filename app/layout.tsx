@@ -9,9 +9,9 @@ const deva = IBM_Plex_Sans_Devanagari({ subsets: ["devanagari"], weight: ["400",
 const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-plex-mono", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "Tensor", template: "%s · Tensor" },
+  title: { default: "VeriHO", template: "%s · VeriHO" },
   description: "Operations for Design Matrix clinic builds",
-  icons: { icon: "/tensor-mark.svg" },
+  icons: { icon: "/veriho-mark.svg" },
   robots: { index: false, follow: false },
 };
 

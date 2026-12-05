@@ -1,6 +1,6 @@
 "use client";
 // A template's tasks and materials, edited as a chain: each task starts on day 1, after another task
-// ends, or alongside one. Tensor works out every day, so nobody counts from day 1 by hand.
+// ends, or alongside one. VeriHO works out every day, so nobody counts from day 1 by hand.
 import { useMemo } from "react";
 import type { PlanMaterial, PlanTask } from "@/lib/planner";
 import { chainTasks, dayRange, isLinked, orderDayLabel, removeTask, resolveStarts, spanDays, waitsOn, type StartRule } from "@/lib/schedule";
@@ -101,7 +101,7 @@ export function PlanEditor({ value, onChange, phases, trades, zones, usualDays, 
       {show !== "materials" ? (
         <div className="stack-4">
           <div className="plan__legend">
-            <span><strong>How days work:</strong> pick what each task waits for. “After” starts the day after that task ends; “Alongside” starts on the same day (plus any days you add). Tensor works out the day numbers, and when you change how long something takes, everything after it moves.</span>
+            <span><strong>How days work:</strong> pick what each task waits for. “After” starts the day after that task ends; “Alongside” starts on the same day (plus any days you add). VeriHO works out the day numbers, and when you change how long something takes, everything after it moves.</span>
             {unlinked > 1 ? (
               <button type="button" className="tn-btn" onClick={() => setTasks(chainTasks(tasks))}>
                 <Icon name="bolt" />Link {unlinked} hand-typed days
@@ -175,7 +175,7 @@ export function PlanEditor({ value, onChange, phases, trades, zones, usualDays, 
       {show !== "tasks" ? (
         <div className="stack-4">
           <div className="plan__legend">
-            <span><strong>Materials:</strong> pick the task each one is needed for and how many days before it starts it must be on site. Tensor subtracts the supplier&apos;s lead time to get the order-by day, and alerts procurement two days before.</span>
+            <span><strong>Materials:</strong> pick the task each one is needed for and how many days before it starts it must be on site. VeriHO subtracts the supplier&apos;s lead time to get the order-by day, and alerts procurement two days before.</span>
             <button type="button" className="tn-btn" onClick={() => onChange({ tasks, materials: [...materials, { key: newKey("m"), item: "", trade: trades[0] ?? "Civil", qty: null, unit: "", lead_time_days: 7, need_day: 0, ref: tasks[0]?.key ?? null, offset: 0, source: "template" }] })}>
               <Icon name="plus" size="sm" />Material
             </button>

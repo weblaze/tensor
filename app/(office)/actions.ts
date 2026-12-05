@@ -213,7 +213,7 @@ export async function testMessageAction(form: FormData) {
   await requireOffice();
   const { data } = await db().from("people").select("*").eq("id", str(form, "id")).single();
   const p = data as Person;
-  const r = await notifyPerson(p, "test", `Test from Tensor. ${p.name}, you are linked as ${p.role}.`);
+  const r = await notifyPerson(p, "test", `Test from VeriHO. ${p.name}, you are linked as ${p.role}.`);
   refreshAll();
   redirect(withMsg(`/people?edit=${p.id}`, r.status === "sent" ? `Test message sent to ${p.name}` : `Not sent: ${r.error}`));
 }

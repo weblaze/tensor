@@ -5,7 +5,7 @@ import type { MaterialStatus, Source, TaskStatus, UpdateKind, Zone } from "@/lib
 
 export function Mark({ size = 24, reverse = false }: { size?: number; reverse?: boolean }) {
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={reverse ? "/tensor-mark-reverse.svg" : "/tensor-mark.svg"} width={size} height={size} alt="" />;
+  return <img src={reverse ? "/veriho-mark-reverse.svg" : "/veriho-mark.svg"} width={size} height={size} alt="" />;
 }
 
 export function StatusTag({ tone = "neutral", icon, children }: { tone?: "neutral" | "attention" | "overdue"; icon?: string; children: React.ReactNode }) {

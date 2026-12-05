@@ -148,7 +148,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                 <h2 className="tn-heading">Doctor&apos;s report</h2>
                 <p className="tn-muted">
                   One link that never changes: it always shows today, and earlier days are inside. Share it with the doctor once.
-                  {doc ? ` ${doc.name} can send REPORT to Tensor on WhatsApp any time to get it.` : ""}
+                  {doc ? ` ${doc.name} can send REPORT to VeriHO on WhatsApp any time to get it.` : ""}
                   {project.last_report_sent_on ? ` Last sent ${fmtDate(project.last_report_sent_on)}.` : " Not sent yet."}
                 </p>
               </div>
@@ -161,7 +161,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                 <a className="tn-btn" href={`/r/${project.report_token}`} target="_blank" rel="noreferrer"><Icon name="external" />Open report</a>
               </div>
               {!doc ? <p className="tn-caption">Assign a doctor at the top of this page to send reports.</p>
-                : !whatsappOpen(doc) ? <p className="tn-caption">WhatsApp only lets Tensor message {doc.name} within 24 hours of their last message to it. Outside that, use Send from my WhatsApp: it opens your WhatsApp with the message typed in, free.</p> : null}
+                : !whatsappOpen(doc) ? <p className="tn-caption">WhatsApp only lets VeriHO message {doc.name} within 24 hours of their last message to it. Outside that, use Send from my WhatsApp: it opens your WhatsApp with the message typed in, free.</p> : null}
             </div>
             <div className="card stack-4">
               <h2 className="tn-heading">Decisions for the doctor</h2>

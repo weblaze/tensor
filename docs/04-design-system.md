@@ -1,4 +1,4 @@
-# Tensor design system
+# VeriHO design system
 
 Live brand book (Claude Design, private to Arunav): https://claude.ai/artifact/7Niryvsd9asDXnRVCfUdUc
 
@@ -60,6 +60,6 @@ Plain, short, verb-first ("Order glass", "Mark received", "Escalate"). Sentence 
 
 ## Mark
 
-3×3 grid of cells, eight in ink, one (top-right) in scrub: one record per site, only the exception speaks. Wordmark "Tensor" set live in Plex Sans 600.
+3×3 grid of cells, eight in ink, one (top-right) in scrub: one record per site, only the exception speaks. Wordmark "VeriHO" set live in Plex Sans 600.
 
-Note: the pitch deck uses the **Numinds** design system (teal #248D9B / #0E3941, yellow #FFF32C, Outfit + Source Sans 3) because Numinds presents it. The product UI uses Tensor.
+Note: the pitch deck uses the **Numinds** design system (teal #248D9B / #0E3941, yellow #FFF32C, Outfit + Source Sans 3) because Numinds presents it. The product UI uses VeriHO.

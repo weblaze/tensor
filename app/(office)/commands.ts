@@ -441,7 +441,7 @@ async function execute(c: Command): Promise<Done> {
       if (r.status === "sent") return { message: `Report sent to the doctor on WhatsApp (${plural(r.count, "update")})` };
       if (r.status === "no_doctor") throw new Error("Assign a doctor to this project first");
       return r.share
-        ? { message: "WhatsApp only lets Tensor message the doctor within 24 hours of their last message. Send it from your WhatsApp instead.", link: { label: "Open WhatsApp", href: r.share } }
+        ? { message: "WhatsApp only lets VeriHO message the doctor within 24 hours of their last message. Send it from your WhatsApp instead.", link: { label: "Open WhatsApp", href: r.share } }
         : { message: "The doctor has no WhatsApp number saved. Copy the report link and send it." };
     }
 
@@ -462,7 +462,7 @@ async function execute(c: Command): Promise<Done> {
 
     case "person.test": {
       const p = await one<Person>("people", c.id);
-      const r = await notifyPerson(p, "test", `Test from Tensor. ${p.name}, you are linked as ${p.role}.`);
+      const r = await notifyPerson(p, "test", `Test from VeriHO. ${p.name}, you are linked as ${p.role}.`);
       return { message: r.status === "sent" ? `Test message sent to ${p.name}` : `Not sent: ${r.error}` };
     }
 

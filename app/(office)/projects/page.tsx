@@ -68,7 +68,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
         <section className="section">
           <div className="section__head">
             <h2 className="tn-heading">Closed</h2>
-            <span className="tn-caption">Tensor learns lead times and extra tasks from these</span>
+            <span className="tn-caption">VeriHO learns lead times and extra tasks from these</span>
           </div>
           <div className="rows">
             {closed.map((p) => (

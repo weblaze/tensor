@@ -161,7 +161,7 @@ export function Planner(props: {
         <label className="tn-field">
           <span className="tn-label">Order notes</span>
           <textarea className="tn-input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="First floor. Existing AC to be removed. Cryostorage room needs extra power point." />
-          <span className="tn-help">Tensor can read these and suggest extra tasks or materials, using {props.aiLabel}.</span>
+          <span className="tn-help">VeriHO can read these and suggest extra tasks or materials, using {props.aiLabel}.</span>
         </label>
         <div>
           <button type="button" className="tn-btn" onClick={() => load(true)} disabled={loading || !notes.trim()}>

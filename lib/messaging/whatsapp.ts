@@ -1,6 +1,6 @@
 import type { Button, Channel, DownloadedFile, SendResult } from "./index";
 
-// WhatsApp Cloud API (Meta). Tensor may only message someone freely within 24 hours of their last
+// WhatsApp Cloud API (Meta). VeriHO may only message someone freely within 24 hours of their last
 // message to it; outside that window WhatsApp needs paid templates, which this prototype doesn't use
 // (lib/notify logs those messages as not sent, for the office to see).
 const GRAPH = "https://graph.facebook.com/v21.0";
@@ -12,7 +12,7 @@ function phoneId(): string | undefined {
   return process.env.WHATSAPP_PHONE_NUMBER_ID || undefined;
 }
 
-/** Tensor's own WhatsApp number, digits only, for wa.me links. */
+/** VeriHO's own WhatsApp number, digits only, for wa.me links. */
 export function whatsappNumber(): string | null {
   const n = (process.env.WHATSAPP_NUMBER ?? "").replace(/\D/g, "");
   return n || null;

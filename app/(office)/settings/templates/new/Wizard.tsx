@@ -48,7 +48,7 @@ const STEPS: Step[] = [
   {
     title: "Task statuses",
     question: "How many states can a task be in, and what do you call each?",
-    why: "Your team marks tasks with these words. Tensor needs to know what each one means: not started, going on, finished, or stuck. That is how it works out what is late and what needs attention.",
+    why: "Your team marks tasks with these words. VeriHO needs to know what each one means: not started, going on, finished, or stuck. That is how it works out what is late and what needs attention.",
     tips: ["Keep it short: three to five states.", "You need at least one “not started” and one “finished” state.", "Two states can share a meaning, e.g. “Material on site” and “Work going on” both mean in progress."],
   },
   {
@@ -60,25 +60,25 @@ const STEPS: Step[] = [
   {
     title: "Zones",
     question: "Do you separate high-risk areas from the rest?",
-    why: "Tensor marks each task and update with one of two zones and colours them apart, so work in sensitive rooms (an OT, a lab, a server room) stands out in reports.",
+    why: "VeriHO marks each task and update with one of two zones and colours them apart, so work in sensitive rooms (an OT, a lab, a server room) stands out in reports.",
     tips: ["Name the zones the way your client would understand them.", "If you don't separate areas, call them “Main” and “Other” and use one."],
   },
   {
     title: "Project details and contacts",
     question: "Does every project need a point of contact, or other details recorded?",
     why: "These become fields on every new project. Required ones must be filled before the project can be created, so nobody is left without a client phone number on day one.",
-    tips: ["A client contact and their phone number are the usual minimum.", "“Person” fields let you pick from the people in Tensor."],
+    tips: ["A client contact and their phone number are the usual minimum.", "“Person” fields let you pick from the people in VeriHO."],
   },
   {
     title: "Tasks",
     question: "What work happens on a usual job, and when?",
-    why: "These are the tasks every new project starts with. You say what each task waits for (“after the demolition”) and how long it takes; Tensor works out the days and turns them into real dates for any start date.",
+    why: "These are the tasks every new project starts with. You say what each task waits for (“after the demolition”) and how long it takes; VeriHO works out the days and turns them into real dates for any start date.",
     tips: ["Start from the example and delete what you don't do.", "No counting from day 1: change how long a task takes and everything after it moves.", "Tasks you add by hand on two jobs are suggested for the next one."],
   },
   {
     title: "Materials",
     question: "What do you usually order, how long does it take to arrive, and when is it needed?",
-    why: "Tensor works out the order-by date from the day a material is needed and how long the supplier takes, then alerts procurement two days before. Over time it learns real delivery times from your own orders.",
+    why: "VeriHO works out the order-by date from the day a material is needed and how long the supplier takes, then alerts procurement two days before. Over time it learns real delivery times from your own orders.",
     tips: ["Pick the task a material is for; it moves when that task moves.", "Lead time = days from placing the order to the material reaching site.", "Only list items that are ordered for each job."],
   },
   {
@@ -337,7 +337,7 @@ export function Wizard({ tutorial: tutorialDefault, initialName, templateId, ini
                 <div key={i} className="rowi wiz-row wiz-row--field">
                   <input className="tn-input" value={f.label} placeholder="Detail name" aria-label={`Detail ${i + 1}`} onChange={(e) => patch({ fields: d.fields.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })} />
                   <select className="tn-input" value={f.kind} aria-label="Kind" onChange={(e) => patch({ fields: d.fields.map((x, j) => (j === i ? { ...x, kind: e.target.value as typeof f.kind } : x)) })}>
-                    <option value="text">Text</option><option value="phone">Phone number</option><option value="person">Person in Tensor</option><option value="date">Date</option>
+                    <option value="text">Text</option><option value="phone">Phone number</option><option value="person">Person in VeriHO</option><option value="date">Date</option>
                   </select>
                   <label className="check"><input type="checkbox" checked={f.required} onChange={(e) => patch({ fields: d.fields.map((x, j) => (j === i ? { ...x, required: e.target.checked } : x)) })} /><span>Required</span></label>
                   <button type="button" className="tn-btn tn-btn--quiet" aria-label="Remove" onClick={() => patch({ fields: d.fields.filter((_, j) => j !== i) })}><Icon name="x" /></button>

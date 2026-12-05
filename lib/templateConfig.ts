@@ -1,5 +1,5 @@
 // How an office describes its own work, set up once per template (the setup wizard) and copied onto
-// each project. Tensor's logic (late, slip, reports) only needs the four status kinds; the office's
+// each project. VeriHO's logic (late, slip, reports) only needs the four status kinds; the office's
 // own words for them, and as many statuses per kind as they like, live here.
 import type { TaskStatus } from "./types";
 

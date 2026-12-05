@@ -1,4 +1,4 @@
-Tensor is the operations system for Design Matrix: one record per clinic build, from lead to handover. It is used first by site supervisors on phones, often outdoors and in Hindi, then by the office and Prashant on desktop. The brand is clinical precision: cool, exact, quiet. It should feel like the instruments in the rooms Design Matrix builds, never like a dashboard trying to impress.
+VeriHO is the operations system for Design Matrix: one record per clinic build, from lead to handover. It is used first by site supervisors on phones, often outdoors and in Hindi, then by the office and Prashant on desktop. The brand is clinical precision: cool, exact, quiet. It should feel like the instruments in the rooms Design Matrix builds, never like a dashboard trying to impress.
 
 ## Principles
 
@@ -55,7 +55,7 @@ Tensor is the operations system for Design Matrix: one record per clinic build, 
 
 ## Logo
 
-- The grid mark (`assets/Logos`) plus the word "Tensor" set live in `title` or `display`. On dark grounds use `tensor-mark-reverse.svg`.
+- The grid mark (`assets/Logos`) plus the word "VeriHO" set live in `title` or `display`. On dark grounds use `veriho-mark-reverse.svg`.
 
 ## Components
 

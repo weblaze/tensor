@@ -160,7 +160,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
               <span className="tn-body-strong">Route confident updates on their own</span>
             </label>
             <label className="tn-field">
-              <span className="tn-label">Only when Tensor is at least</span>
+              <span className="tn-label">Only when VeriHO is at least</span>
               <select className="tn-input" name="min_confidence" defaultValue={String(autopilot.min_confidence)}>
                 {[0.8, 0.85, 0.9, 0.95].map((v) => <option key={v} value={v}>{Math.round(v * 100)}% sure</option>)}
               </select>
@@ -172,7 +172,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             </button>
           </form>
           <p className="tn-caption">
-            Tensor learns from your last 15 decisions. <Link href="/settings">Settings</Link>
+            VeriHO learns from your last 15 decisions. <Link href="/settings">Settings</Link>
           </p>
         </aside>
       </div>

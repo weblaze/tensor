@@ -10,7 +10,7 @@ export interface NotifyResult {
 
 type Reachable = Pick<Person, "id" | "name"> & Partial<Pick<Person, "whatsapp_id" | "whatsapp_last_in">>;
 
-/** WhatsApp lets Tensor write freely for 24 hours after the person's last message; keep a margin. */
+/** WhatsApp lets VeriHO write freely for 24 hours after the person's last message; keep a margin. */
 const WINDOW_MS = 23.5 * 3_600_000;
 
 export function whatsappOpen(p: Partial<Pick<Person, "whatsapp_id" | "whatsapp_last_in">>): boolean {
@@ -21,7 +21,7 @@ export function whatsappOpen(p: Partial<Pick<Person, "whatsapp_id" | "whatsapp_l
 export function unreachable(p: Reachable): string | null {
   if (!whatsapp.configured()) return "WhatsApp is not set up on the server yet";
   if (!p.whatsapp_id) return `${p.name} has not connected WhatsApp`;
-  if (!whatsappOpen(p)) return `${p.name} has not messaged Tensor in the last 24 hours; WhatsApp only allows replies within that window`;
+  if (!whatsappOpen(p)) return `${p.name} has not messaged VeriHO in the last 24 hours; WhatsApp only allows replies within that window`;
   return null;
 }
 

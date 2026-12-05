@@ -83,7 +83,7 @@ export async function runDailyChecks(opts: { force?: boolean } = {}): Promise<Cr
       const { data: sentToday } = await sb.from("notifications").select("id").eq("kind", "quiet_sites").gte("created_at", `${t0}T00:00:00+05:30`).limit(1);
       if (!sentToday?.length) {
         const coordinators = await peopleByRole("coordinator");
-        const body = `Quiet sites today\n${quiet.map((p) => `• ${p.code} ${p.name}, ${p.city} · ${snap.people.get(p.supervisor_id ?? "")?.name ?? "no supervisor"}`).join("\n")}\nCall the supervisor or send a reminder from Tensor.`;
+        const body = `Quiet sites today\n${quiet.map((p) => `• ${p.code} ${p.name}, ${p.city} · ${snap.people.get(p.supervisor_id ?? "")?.name ?? "no supervisor"}`).join("\n")}\nCall the supervisor or send a reminder from VeriHO.`;
         for (const c of coordinators) await notifyPerson(c, "quiet_sites", body);
       }
       summary.quietSites = quiet.map((p) => p.code);

@@ -11,7 +11,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <div className="card login__card">
         <div className="brand">
           <Mark size={28} />
-          <span>Tensor</span>
+          <span>VeriHO</span>
         </div>
         <div className="stack-2">
           <h1 className="tn-title">Design Matrix office</h1>

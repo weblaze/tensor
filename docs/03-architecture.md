@@ -5,7 +5,7 @@
 | Layer | Choice | Notes |
 |---|---|---|
 | App | Next.js 15 (App Router, TypeScript, server actions) | One app: office web app, doctor report, API routes |
-| Styling | Plain CSS with Tensor tokens (`docs/04-design-system.md`) | No UI framework needed; mobile-first |
+| Styling | Plain CSS with VeriHO tokens (`docs/04-design-system.md`) | No UI framework needed; mobile-first |
 | Database, storage | Supabase free tier | Project `tensor`, ap-south-1 (ref in `CLAUDE.local.md`). Bucket `site-media` (private, signed URLs) |
 | Messaging | WhatsApp Cloud API (Meta) | Behind the `lib/messaging` interface. Free replies within 24 hours of a person's last message |
 | AI | Gemini API free tier (`gemini-2.5-flash`, configurable) | Voice transcription (Hindi → English one-liner) + classification with JSON schema output. Behind `lib/ai`; keyword fallback when no key / quota hit |
@@ -53,7 +53,7 @@ lib/ai/              classify.ts, transcribe.ts, fallback.ts, prompts
 lib/planner.ts       template → tasks/materials, learned suggestions
 lib/routing.ts       approve/apply action/notify; autopilot
 lib/report.ts        doctor report data
-styles/tokens.css    Tensor tokens
+styles/tokens.css    VeriHO tokens
 supabase/migrations/
 ```
 

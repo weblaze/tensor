@@ -15,7 +15,7 @@ Target: a working demo in 15 days on free tiers, piloted on one site.
 ## WS0 — Foundation (lead, day 1–3)
 
 - `create-next-app` (TS, App Router, no Tailwind), `styles/tokens.css` + base components from `docs/04-design-system.md`, IBM Plex via `next/font/google`.
-- `lib/db.ts` (supabase-js with secret key, server-only), PIN login + middleware, app shell (top bar with Tensor mark, nav: Today, Inbox, Projects, People, Settings).
+- `lib/db.ts` (supabase-js with secret key, server-only), PIN login + middleware, app shell (top bar with VeriHO mark, nav: Today, Inbox, Projects, People, Settings).
 - Migration 2: views `learned_lead_times`, `learned_tasks` (`security_invoker = true`); `reseed_demo()` function (spec below); run Supabase advisors and fix findings.
 - Interfaces: `Channel` (sendText, sendPhoto, sendButtons, downloadFile), `AI` (transcribe, classify, suggestPlan) with fallback implementations.
 - Cloudflare deploy config (`@opennextjs/cloudflare`, `wrangler.jsonc`), verify `opennextjs-cloudflare build`.

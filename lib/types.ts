@@ -21,9 +21,9 @@ export interface Person {
   name: string;
   role: Role;
   phone: string | null;
-  /** WhatsApp number (wa_id, digits with country code) once they have messaged Tensor. */
+  /** WhatsApp number (wa_id, digits with country code) once they have messaged VeriHO. */
   whatsapp_id: string | null;
-  /** Last message from them on WhatsApp; Tensor may reply for 24 hours after it. */
+  /** Last message from them on WhatsApp; VeriHO may reply for 24 hours after it. */
   whatsapp_last_in?: string | null;
   link_code: string;
   current_project_id: string | null;

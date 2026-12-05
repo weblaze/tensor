@@ -42,7 +42,7 @@ export async function setLoginAction(_: LoginResult | undefined, form: FormData)
   let sent = "";
   if (form.get("send") === "on") {
     const app = (process.env.APP_URL || "").replace(/\/$/, "");
-    const r = await notifyPerson(person, "login", `${person.name}, your Tensor login:\nUsername: ${username}\nPassphrase: ${passphrase}\n${app ? `${app}/login\n` : ""}Keep this to yourself. Delete this message once you have signed in.`);
+    const r = await notifyPerson(person, "login", `${person.name}, your VeriHO login:\nUsername: ${username}\nPassphrase: ${passphrase}\n${app ? `${app}/login\n` : ""}Keep this to yourself. Delete this message once you have signed in.`);
     sent = r.status === "sent" ? " Sent to their WhatsApp." : ` Not sent: ${r.error ?? "WhatsApp failed"}.`;
   }
   revalidatePath("/people");

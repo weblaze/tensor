@@ -1,4 +1,4 @@
-// In-memory stand-in for the subset of supabase-js that Tensor uses. Dev only (TENSOR_FIXTURE=1):
+// In-memory stand-in for the subset of supabase-js that VeriHO uses. Dev only (TENSOR_FIXTURE=1):
 // lets the app run and be checked with no Supabase key. Not a general PostgREST emulator.
 import { addDays } from "../dates";
 import { seedTables, type Row, type Tables } from "./seed";

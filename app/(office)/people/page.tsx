@@ -57,7 +57,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
       <div className="page-head">
         <div className="page-head__text">
           <h1 className="tn-title">People</h1>
-          <p className="tn-muted">Everyone who sends or gets messages from Tensor.</p>
+          <p className="tn-muted">Everyone who sends or gets messages from VeriHO.</p>
         </div>
       </div>
 
@@ -65,11 +65,11 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         <summary>How to add someone</summary>
         <ol className="stack-2" style={{ margin: "8px 0 0", paddingLeft: 20 }}>
           <li><span className="tn-body-strong">Add them here</span> with their role. For a supervisor or doctor, tick their sites: that makes them the site&apos;s supervisor or doctor.</li>
-          <li><span className="tn-body-strong">Send them their WhatsApp link</span> (by SMS, or forward it on WhatsApp). Tapping it opens a chat with Tensor{number ? ` (+${number})` : ""} with <span className="tn-data">START</span> and their code typed in; they just press send. Each code works once.</li>
-          <li><span className="tn-body-strong">Optional: give them a web login</span> if they want to use Tensor in a browser too. Supervisors and doctors don&apos;t need one.</li>
+          <li><span className="tn-body-strong">Send them their WhatsApp link</span> (by SMS, or forward it on WhatsApp). Tapping it opens a chat with VeriHO{number ? ` (+${number})` : ""} with <span className="tn-data">START</span> and their code typed in; they just press send. Each code works once.</li>
+          <li><span className="tn-body-strong">Optional: give them a web login</span> if they want to use VeriHO in a browser too. Supervisors and doctors don&apos;t need one.</li>
         </ol>
         <p className="tn-caption" style={{ marginTop: 8 }}>
-          WhatsApp lets Tensor write to someone only within 24 hours of their last message to it (more needs paid message templates). Supervisors and doctors message Tensor anyway, so they are covered. Anything Tensor could not send is listed under Settings → Messages as “Not sent”.
+          WhatsApp lets VeriHO write to someone only within 24 hours of their last message to it (more needs paid message templates). Supervisors and doctors message VeriHO anyway, so they are covered. Anything VeriHO could not send is listed under Settings → Messages as “Not sent”.
         </p>
       </details>
 
@@ -140,7 +140,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
               <label className="tn-field">
                 <span className="tn-label">Phone (optional)</span>
                 <input className="tn-input" name="phone" inputMode="tel" defaultValue={editing?.phone ?? ""} placeholder="+91 98100 00000" />
-                <span className="tn-help">For the Call button and for sending the report from your own WhatsApp. Tensor messages go to the number they connect with.</span>
+                <span className="tn-help">For the Call button and for sending the report from your own WhatsApp. VeriHO messages go to the number they connect with.</span>
               </label>
               {projects.length ? (
                 <fieldset className="stack-2" style={{ border: 0, padding: 0, margin: 0 }}>
@@ -168,8 +168,8 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                 <>
                   <p className="tn-muted">
                     Connected as <span className="tn-data">+{editing.whatsapp_id}</span>.{" "}
-                    {editing.whatsapp_last_in ? `Last message to Tensor ${fmtWhen(editing.whatsapp_last_in)}. ` : ""}
-                    {whatsappOpen(editing) ? "Tensor can message them until 24 hours after that." : "Tensor can reply again once they next send a message."}
+                    {editing.whatsapp_last_in ? `Last message to VeriHO ${fmtWhen(editing.whatsapp_last_in)}. ` : ""}
+                    {whatsappOpen(editing) ? "VeriHO can message them until 24 hours after that." : "VeriHO can reply again once they next send a message."}
                   </p>
                   <div className="tn-row">
                     {whatsappOpen(editing) ? <form action={testMessageAction}><input type="hidden" name="id" value={editing.id} /><button className="tn-btn"><Icon name="send" />Send a test</button></form> : null}
@@ -180,7 +180,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                 <>
                   <p className="tn-muted">Send {editing.name} this link. Tapping it opens WhatsApp with their code typed in; they press send and are connected.</p>
                   {editingLink ? <CopyLink value={editingLink} label={`WhatsApp link for ${editing.name}`} /> : <p className="tn-caption">WhatsApp is not set up on the server yet.</p>}
-                  <p className="tn-caption">Or they send <span className="tn-data">START {editing.link_code}</span> to {number ? `+${number}` : "Tensor's WhatsApp number"}.</p>
+                  <p className="tn-caption">Or they send <span className="tn-data">START {editing.link_code}</span> to {number ? `+${number}` : "VeriHO's WhatsApp number"}.</p>
                   <form action={newLinkCodeAction}><input type="hidden" name="id" value={editing.id} /><button className="tn-btn tn-btn--quiet"><Icon name="refresh" />Make a new link</button></form>
                 </>
               )}

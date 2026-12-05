@@ -43,7 +43,7 @@ export default async function NewProjectPage({ searchParams }: { searchParams: P
       <div className="page-head">
         <div className="page-head__text">
           <h1 className="tn-title">Plan a project</h1>
-          <p className="tn-muted">Pick a template. Tensor lays out tasks and order-by dates from install dates and real lead times.</p>
+          <p className="tn-muted">Pick a template. VeriHO lays out tasks and order-by dates from install dates and real lead times.</p>
         </div>
       </div>
       <Planner

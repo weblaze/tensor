@@ -96,7 +96,7 @@ function routeMessage(u: Update, project: Project | null, person: Person | null,
     u.note ?? u.raw_text ?? "",
     [u.trade, u.zone ? `${u.zone} zone` : null, person?.name, fmtTime(u.received_at)].filter(Boolean).join(" · "),
   ];
-  if (actionLine) lines.push(`Done in Tensor: ${actionLine}`);
+  if (actionLine) lines.push(`Done in VeriHO: ${actionLine}`);
   if (target === "procurement" && u.is_issue) lines.push("Please act within 24 hours.");
   return lines.filter(Boolean).join("\n");
 }

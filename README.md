@@ -1,4 +1,4 @@
-# Tensor
+# VeriHO
 
 Operations system for Design Matrix: planner → supervisor updates on WhatsApp → AI sorting → coordinator review → doctor report, procurement alerts and an exceptions-first view for the head.
 

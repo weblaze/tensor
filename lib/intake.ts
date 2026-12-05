@@ -8,10 +8,10 @@ import { newLinkCode } from "./config";
 import { reportUrl } from "./report";
 import type { Decision, Person, Project, RouteTarget, Update, UpdateKind } from "./types";
 
-// Site updates arrive on WhatsApp. Everything Tensor sends here is a reply within the 24 hours after
+// Site updates arrive on WhatsApp. Everything VeriHO sends here is a reply within the 24 hours after
 // the person wrote, which WhatsApp allows for free.
 
-/** One incoming WhatsApp message, reduced to what Tensor uses. */
+/** One incoming WhatsApp message, reduced to what VeriHO uses. */
 export interface Inbound {
   /** Sender's WhatsApp id: their number with country code, digits only. */
   from: string;
@@ -32,14 +32,14 @@ export interface Inbound {
 }
 
 const ROLE_HELP: Record<Person["role"], string> = {
-  supervisor: "Send a photo with one line, a text, or a voice note in Hindi. Tensor files it to your site and the office checks it.\nफ़ोटो के साथ एक लाइन, मैसेज या हिंदी में वॉइस नोट भेजें। Tensor इसे आपकी साइट में दर्ज करेगा।\nWorking at another site? Send SITE.",
+  supervisor: "Send a photo with one line, a text, or a voice note in Hindi. VeriHO files it to your site and the office checks it.\nफ़ोटो के साथ एक लाइन, मैसेज या हिंदी में वॉइस नोट भेजें। VeriHO इसे आपकी साइट में दर्ज करेगा।\nWorking at another site? Send SITE.",
   doctor: "Send REPORT any time to get today's site report with photos. Questions that need your decision show there too.",
-  procurement: "Material alerts come here when you have written to Tensor in the last 24 hours. Your orders are always on the Tensor website.",
-  head: "Escalations come here when you have written to Tensor in the last 24 hours. Everything is on the Tensor website.",
-  coordinator: "Review site updates in the Tensor inbox.",
+  procurement: "Material alerts come here when you have written to VeriHO in the last 24 hours. Your orders are always on the VeriHO website.",
+  head: "Escalations come here when you have written to VeriHO in the last 24 hours. Everything is on the VeriHO website.",
+  coordinator: "Review site updates in the VeriHO inbox.",
 };
 
-const NOT_LINKED = "This number is not linked to Tensor yet. Send START and the code from the office, for example START 3FA9C1.\nयह नंबर जुड़ा नहीं है। ऑफिस से मिला कोड भेजें, जैसे START 3FA9C1";
+const NOT_LINKED = "This number is not linked to VeriHO yet. Send START and the code from the office, for example START 3FA9C1.\nयह नंबर जुड़ा नहीं है। ऑफिस से मिला कोड भेजें, जैसे START 3FA9C1";
 
 async function reply(to: string, text: string, buttons?: Button[][]) {
   const r = await whatsapp.sendText(to, text, buttons);
@@ -78,7 +78,7 @@ async function link(waId: string, code: string, name?: string) {
     : { data: null };
   const person = data as Person | null;
   if (!person) {
-    await reply(waId, "That code did not match anyone. Ask the office for your Tensor code and send START CODE.\nकोड सही नहीं है। ऑफिस से अपना कोड लें।");
+    await reply(waId, "That code did not match anyone. Ask the office for your VeriHO code and send START CODE.\nकोड सही नहीं है। ऑफिस से अपना कोड लें।");
     return;
   }
   await sb.from("people").update({ whatsapp_id: null, whatsapp_last_in: null }).eq("whatsapp_id", waId).neq("id", person.id);
@@ -177,7 +177,7 @@ export async function handleInbound(msg: Inbound): Promise<void> {
 
   const person = await personByNumber(msg.from);
   if (!person) return reply(msg.from, NOT_LINKED);
-  // They wrote, so Tensor may reply (and send their alerts) for the next 24 hours.
+  // They wrote, so VeriHO may reply (and send their alerts) for the next 24 hours.
   await db().from("people").update({ whatsapp_last_in: new Date().toISOString() }).eq("id", person.id);
 
   if (msg.tap) return handleTap(person, msg.from, msg.tap);
@@ -330,7 +330,7 @@ export interface WaWebhook {
   entry?: { changes?: { field?: string; value?: { contacts?: { wa_id: string; profile?: { name?: string } }[]; messages?: WaMessage[] } }[] }[];
 }
 
-/** Turn Meta's webhook body into the messages Tensor handles (delivery receipts and the rest are ignored). */
+/** Turn Meta's webhook body into the messages VeriHO handles (delivery receipts and the rest are ignored). */
 export function parseWebhook(body: WaWebhook): Inbound[] {
   const out: Inbound[] = [];
   for (const entry of body.entry ?? []) {

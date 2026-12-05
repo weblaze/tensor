@@ -12,10 +12,10 @@ No Supabase key yet? Set `TENSOR_FIXTURE=1` in `.env.local`. The app then runs o
 
 ### WhatsApp
 
-Tensor talks to people through the WhatsApp Cloud API (Meta). The free Meta **test number** works for building and demos: it can message up to five phone numbers you add in the Meta dashboard.
+VeriHO talks to people through the WhatsApp Cloud API (Meta). The free Meta **test number** works for building and demos: it can message up to five phone numbers you add in the Meta dashboard.
 
 1. developers.facebook.com → **Create app** → type *Business* → add the **WhatsApp** product.
-2. WhatsApp → **API Setup**: note the test number's **Phone number ID** and the number itself, and under *To*, add and verify the phones that will use Tensor (up to 5).
+2. WhatsApp → **API Setup**: note the test number's **Phone number ID** and the number itself, and under *To*, add and verify the phones that will use VeriHO (up to 5).
 3. Create a long-lived token: business.facebook.com → Settings → **System users** → add one (Admin) → **Generate token** for this app with `whatsapp_business_messaging` and `whatsapp_business_management`. (The 24-hour token on the API Setup page works for a quick try.)
 4. App settings → Basic → **App secret**.
 5. Put them in `.prod-secrets.json` (`WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_NUMBER` digits only, `WHATSAPP_APP_SECRET`, plus a random `WHATSAPP_VERIFY_TOKEN`) and upload them with `npx wrangler secret bulk .prod-secrets.json`.
@@ -23,7 +23,7 @@ Tensor talks to people through the WhatsApp Cloud API (Meta). The free Meta **te
 
 Meta can't reach localhost; test WhatsApp on the deployed app (or through a tunnel such as `cloudflared tunnel`).
 
-**The 24-hour rule.** Tensor may message a person for free only within 24 hours of their last message to it (the first 1,000 such replies a month are free). Supervisors and doctors write to Tensor, so their replies always go out. Outside the window WhatsApp needs paid message templates, which the prototype doesn't use: alerts and reminders that can't be sent are listed under Settings → Messages as *Not sent*, and the doctor's report has **Send from my WhatsApp**, which opens the coordinator's own WhatsApp with the message typed in.
+**The 24-hour rule.** VeriHO may message a person for free only within 24 hours of their last message to it (the first 1,000 such replies a month are free). Supervisors and doctors write to VeriHO, so their replies always go out. Outside the window WhatsApp needs paid message templates, which the prototype doesn't use: alerts and reminders that can't be sent are listed under Settings → Messages as *Not sent*, and the doctor's report has **Send from my WhatsApp**, which opens the coordinator's own WhatsApp with the message typed in.
 
 **Moving to the real business number** later: WhatsApp → API Setup → Add phone number. The number must not be on the WhatsApp or WhatsApp Business app (delete it there first), and a payment method is needed once business-initiated templates are used.
 
@@ -44,7 +44,7 @@ npm test            # unit tests (also run by GitHub Actions on every push)
 | `SUPABASE_SECRET_KEY` | secret | Supabase → Project Settings → API Keys → secret key. Server only. |
 | `WHATSAPP_TOKEN` | secret | Meta system-user token with WhatsApp permissions |
 | `WHATSAPP_PHONE_NUMBER_ID` | secret | WhatsApp → API Setup |
-| `WHATSAPP_NUMBER` | secret | Tensor's number, digits with country code; used in wa.me links |
+| `WHATSAPP_NUMBER` | secret | VeriHO's number, digits with country code; used in wa.me links |
 | `WHATSAPP_APP_SECRET` | secret | App settings → Basic; checks webhook signatures |
 | `WHATSAPP_VERIFY_TOKEN` | secret | Any random string, also entered in the Meta webhook settings |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | secret / var | Optional. Without it, keyword rules sort updates and voice notes are not transcribed. |
@@ -66,7 +66,7 @@ npx wrangler secret bulk .prod-secrets.json     # uploads every secret
 npm run deploy
 ```
 
-Add `APP_URL` (the `https://tensor.<account>.workers.dev` URL from the deploy output) to `vars` in `wrangler.jsonc` and deploy again.
+Add `APP_URL` (the `https://veriho-tdm.<account>.workers.dev` URL from the deploy output, or the client subdomain such as `https://tdm.veriho.<tld>`) to `.prod-secrets.json`, upload it with `npx wrangler secret bulk .prod-secrets.json` and deploy again.
 
 ### Database for production
 
@@ -86,14 +86,14 @@ The bundle is about 1.3 MB gzipped, under the 3 MB Workers free limit.
 
 2. Schedule the hourly checks with Supabase `pg_cron` + `pg_net`. Run once in the Supabase SQL editor, with the real URL and `CRON_SECRET`:
 
-   Production is already set up (job `tensor-hourly`). For a new environment, after the `cron_extensions` and `advisor_fixes` migrations:
+   Production is already set up (job `veriho-hourly`). For a new environment, after the `cron_extensions` and `advisor_fixes` migrations:
 
    ```sql
    select vault.create_secret('<CRON_SECRET>', 'tensor_cron_secret');
 
-   select cron.schedule('tensor-hourly', '5 * * * *', $$
+   select cron.schedule('veriho-hourly', '5 * * * *', $$
      select net.http_post(
-       url := 'https://tensor.<account>.workers.dev/api/cron',
+       url := 'https://veriho-tdm.<account>.workers.dev/api/cron',
        headers := jsonb_build_object(
          'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'tensor_cron_secret'),
          'Content-Type', 'application/json'
@@ -106,7 +106,7 @@ The bundle is about 1.3 MB gzipped, under the 3 MB Workers free limit.
 
    Each run is safe to repeat: alerts, escalations and reports are sent once. The doctor report goes from 9 PM India time; quiet-site reminders from 6 PM.
 
-3. Link each person's phone from the People screen: send them their WhatsApp link, which opens a chat with Tensor with `START CODE` typed in. Each code works once.
+3. Link each person's phone from the People screen: send them their WhatsApp link, which opens a chat with VeriHO with `START CODE` typed in. Each code works once.
 
 ## Fallback host
 

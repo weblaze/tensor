@@ -31,7 +31,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
       <div className="page-head">
         <div className="page-head__text">
           <h1 className="tn-title">Project templates</h1>
-          <p className="tn-muted">Every new project starts from one. Lead times here are the fallback; Tensor uses real ones from past deliveries when it has them.</p>
+          <p className="tn-muted">Every new project starts from one. Lead times here are the fallback; VeriHO uses real ones from past deliveries when it has them.</p>
         </div>
       </div>
 
@@ -78,7 +78,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
                 {templates.length ? <optgroup label="Copy a template">{templates.map((t) => <option key={t.id} value={`template:${t.id}`}>{t.name}</option>)}</optgroup> : null}
                 {projects.length ? <optgroup label="Use a project's plan">{projects.map((p) => <option key={p.id} value={`project:${p.id}`}>{p.code} {p.name}, {p.city}{p.status === "closed" ? " (closed)" : ""}</option>)}</optgroup> : null}
               </select>
-              <span className="tn-help">From a project, Tensor keeps its tasks and timing and uses the lead times orders actually took.</span>
+              <span className="tn-help">From a project, VeriHO keeps its tasks and timing and uses the lead times orders actually took.</span>
             </label>
             <label className="tn-field">
               <span className="tn-label">Description</span>

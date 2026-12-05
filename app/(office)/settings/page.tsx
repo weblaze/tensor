@@ -64,7 +64,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <span className="tn-stamp">Routing</span>
             <h2 className="tn-heading">Autopilot</h2>
             <p className="tn-muted">
-              Tensor suggests where each update goes and the coordinator confirms. When suggestions are reliably right, let confident ones go on their own.
+              VeriHO suggests where each update goes and the coordinator confirms. When suggestions are reliably right, let confident ones go on their own.
             </p>
           </div>
           <p>
@@ -120,7 +120,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <section className="section">
         <div className="section__head">
           <h2 className="tn-heading">Messages sent</h2>
-          <span className="tn-caption">Last 30. “Not sent” means WhatsApp didn't allow it: the person isn't connected, or hasn't written to Tensor in the last 24 hours.</span>
+          <span className="tn-caption">Last 30. “Not sent” means WhatsApp didn't allow it: the person isn't connected, or hasn't written to VeriHO in the last 24 hours.</span>
         </div>
         <div className="rows">
           {outbox.length === 0 ? <div className="empty">No messages yet.</div> : outbox.map((n) => (

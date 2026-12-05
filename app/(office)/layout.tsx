@@ -15,7 +15,7 @@ function SetupNeeded() {
     <main className="page page--narrow">
       <div className="card stack-4">
         <h1 className="tn-title">Connect the database</h1>
-        <p>Tensor needs the Supabase secret key to read and write project data.</p>
+        <p>VeriHO needs the Supabase secret key to read and write project data.</p>
         <ol className="stack-2" style={{ paddingLeft: 20, margin: 0 }}>
           <li>Open Supabase → project <span className="tn-data">tensor</span> → Project Settings → API Keys.</li>
           <li>Copy the secret key into <span className="tn-data">.env.local</span> as <span className="tn-data">SUPABASE_SECRET_KEY</span>.</li>
@@ -54,7 +54,7 @@ export default async function OfficeLayout({ children }: { children: React.React
         <div className="shell-top__inner">
           <Link href={manage ? "/" : "/me"} className="brand">
             <Mark />
-            <span>Tensor</span>
+            <span>VeriHO</span>
           </Link>
           <Nav items={items} variant="top" />
           <div className="shell-right">

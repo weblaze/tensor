@@ -1,4 +1,4 @@
-/* App-level layout and components built on the Tensor tokens and tn- bundle. */
+/* App-level layout and components built on the VeriHO tokens and tn- bundle. */
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { min-height: 100vh; }
