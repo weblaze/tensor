@@ -21,3 +21,6 @@ docs/05-costs.md
 # Local and production secrets (never committed)
 .env*.local
 .prod-secrets.json
+
+# Account details for agents on this machine (repo is public)
+CLAUDE.local.md

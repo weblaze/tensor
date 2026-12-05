@@ -10,12 +10,10 @@
   },
   "observability": { "enabled": true },
   // Non-secret config. Secrets (SUPABASE_SECRET_KEY, WHATSAPP_TOKEN, WHATSAPP_APP_SECRET,
-  // WHATSAPP_VERIFY_TOKEN, GEMINI_API_KEY, OFFICE_PIN, CRON_SECRET, SESSION_SECRET) are uploaded with
-  // `npx wrangler secret bulk .prod-secrets.json`. APP_URL is added after the first deploy.
+  // WHATSAPP_VERIFY_TOKEN, GEMINI_API_KEY, OFFICE_PIN, CRON_SECRET, SESSION_SECRET, PASSPHRASE_PEPPER) and the
+  // account-specific SUPABASE_URL and APP_URL are uploaded with `npx wrangler secret bulk .prod-secrets.json`.
   "vars": {
-    "SUPABASE_URL": "https://gwgthatwoxuggidblodi.supabase.co",
     "GEMINI_MODEL": "gemini-2.5-flash",
-    "APP_URL": "https://tensor.designmatrix.workers.dev",
     // Production: no demo badge, no demo reset. Set "1" only on a demo deployment.
     "DEMO_MODE": "0"
   }

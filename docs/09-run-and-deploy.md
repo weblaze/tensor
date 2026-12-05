@@ -40,7 +40,7 @@ npm test            # unit tests (also run by GitHub Actions on every push)
 
 | Name | Where | Notes |
 |---|---|---|
-| `SUPABASE_URL` | var | `https://gwgthatwoxuggidblodi.supabase.co` |
+| `SUPABASE_URL` | secret | `https://<project-ref>.supabase.co` |
 | `SUPABASE_SECRET_KEY` | secret | Supabase → Project Settings → API Keys → secret key. Server only. |
 | `WHATSAPP_TOKEN` | secret | Meta system-user token with WhatsApp permissions |
 | `WHATSAPP_PHONE_NUMBER_ID` | secret | WhatsApp → API Setup |
@@ -49,9 +49,10 @@ npm test            # unit tests (also run by GitHub Actions on every push)
 | `WHATSAPP_VERIFY_TOKEN` | secret | Any random string, also entered in the Meta webhook settings |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | secret / var | Optional. Without it, keyword rules sort updates and voice notes are not transcribed. |
 | `OFFICE_PIN` | secret | Shared office passphrase. Production refuses fewer than 10 characters; 5 wrong tries lock login for 15 minutes |
-| `SESSION_SECRET` | secret | Random string that signs the office cookie |
+| `SESSION_SECRET` | secret | Random string that signs login cookies |
+| `PASSPHRASE_PEPPER` | secret | Random string mixed into every stored passphrase hash. Never change it: changing it makes every personal passphrase stop working (the office would have to set new ones) |
 | `CRON_SECRET` | secret | Bearer token for `/api/cron` |
-| `APP_URL` | var | Public URL, used in doctor report links |
+| `APP_URL` | secret | Public URL, used in doctor report links |
 | `DEMO_MODE` | var | `1` only with `TENSOR_FIXTURE=1` locally: shows the Demo badge and allows Reset demo data. `0` in production |
 | `TENSOR_FIXTURE` | dev only | `1` = in-memory demo data |
 
